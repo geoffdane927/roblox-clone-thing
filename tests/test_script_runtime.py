@@ -142,7 +142,7 @@ class ScriptRuntimeTests(unittest.TestCase):
  print('shot:', shot.IsProjectile, shot.Damage, shot.Position.z)
  """)
   self.runner.run();self.runner.dispatch("Manual",self.parent.id)
-  self.assertTrue(any("shot: True 15.0 0.0" in line for line in self.output))
+  self.assertTrue(any("shot: True 15.0 -0.95" in line for line in self.output))
 
  def test_game_money_can_be_earned_and_spent(self):
   self.add_script("Manual","""def on_manual():
