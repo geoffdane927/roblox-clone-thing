@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pyqtgraph.opengl as gl
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QVector3D
+from PySide6.QtGui import QVector3D, QCursor
 from PySide6.QtWidgets import QLabel
 
 class SceneViewport(gl.GLViewWidget):
@@ -12,7 +12,7 @@ class SceneViewport(gl.GLViewWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.setBackgroundColor((30,34,43))
         self.setCameraPosition(distance=22,elevation=22,azimuth=45)
-        self.first_person=False; self.camera_yaw=0.0; self.camera_pitch=0.0; self._last_mouse_pos=None
+        self.first_person=False; self.camera_yaw=0.0; self.camera_pitch=0.0; self._ignore_mouse_warp=False
         self.crosshair=QLabel("+",self); self.crosshair.setAlignment(Qt.AlignCenter)
         self.crosshair.setStyleSheet("QLabel { color: white; font-size: 24px; font-weight: bold; background: transparent; }")
         self.crosshair.setAttribute(Qt.WA_TransparentForMouseEvents,True); self.crosshair.hide()
@@ -46,6 +46,8 @@ class SceneViewport(gl.GLViewWidget):
         self.setFocus(Qt.OtherFocusReason)
         self.setCursor(Qt.BlankCursor)
         self.grabMouse()
+        QCursor.setPos(self.mapToGlobal(self.rect().center()))
+        self._ignore_mouse_warp=True
 
     def release_mouse_capture(self):
         if self.mouseGrabber() is self:
@@ -87,12 +89,14 @@ class SceneViewport(gl.GLViewWidget):
 
     def mouseMoveEvent(self,event):
         if self.first_person and self.mouseGrabber() is self:
-            pos=event.position().toPoint()
-            if self._last_mouse_pos is not None:
-                delta=pos-self._last_mouse_pos
-                self.camera_yaw=(self.camera_yaw+delta.x()*0.18)%360.0
-                self.camera_pitch=max(-85.0,min(85.0,self.camera_pitch-delta.y()*0.18))
-            self._last_mouse_pos=pos
+            pos=event.position().toPoint();center=self.rect().center()
+            if self._ignore_mouse_warp and (pos-center).manhattanLength()<=1:
+                self._ignore_mouse_warp=False;event.accept();return
+            self._ignore_mouse_warp=False
+            delta=pos-center
+            self.camera_yaw=(self.camera_yaw+delta.x()*0.18)%360.0
+            self.camera_pitch=max(-85.0,min(85.0,self.camera_pitch-delta.y()*0.18))
+            QCursor.setPos(self.mapToGlobal(center));self._ignore_mouse_warp=True
             event.accept()
             return
         super().mouseMoveEvent(event)
