@@ -140,7 +140,7 @@ class Editor(QMainWindow):
   dock.setWidget(w);self.addDockWidget(Qt.LeftDockWidgetArea,dock)
  def build_scripts(self):
   dock=QDockWidget("Script",self);w=QWidget();lay=QVBoxLayout(w)
-  row=QHBoxLayout();row.addWidget(QLabel("Run when:"));self.trigger=QComboBox();self.trigger.addItems(["Start","Touched","Clicked","GlobalClicked","Used","Update","Manual","KeyPressed"]);self.trigger.currentTextChanged.connect(self.apply_trigger);row.addWidget(self.trigger);row.addStretch();lay.addLayout(row)
+  row=QHBoxLayout();row.addWidget(QLabel("Run when:"));self.trigger=QComboBox();self.trigger.addItems(["Start","Touched","Clicked","GlobalClicked","Used","Damaged","Died","Spawned","Update","Manual","KeyPressed"]);self.trigger.currentTextChanged.connect(self.apply_trigger);row.addWidget(self.trigger);row.addStretch();lay.addLayout(row)
   self.script=QPlainTextEdit();self.script.setPlaceholderText("Python script. Main is the object this Script is parented to.");self.script.textChanged.connect(self.apply_script);lay.addWidget(self.script)
   self.log=QPlainTextEdit();self.log.setReadOnly(True);self.log.setMaximumHeight(135);self.log.setPlaceholderText("Test output and errors");lay.addWidget(self.log)
   dock.setWidget(w);self.addDockWidget(Qt.BottomDockWidgetArea,dock)
@@ -434,7 +434,7 @@ class Editor(QMainWindow):
   for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
    part=SceneObject(name=name,kind=kind,position=[self.player.position[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
-  self.physics=PhysicsWorld(self.scene);self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.;self.held_item_id=None;self.held_item_restore=None
+  self.physics=PhysicsWorld(self.scene);self.runner.physics=self.physics;self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.;self.held_item_id=None;self.held_item_restore=None
   # Point the initial camera at nearby level geometry instead of always looking
   # down -Z, which can leave all placed parts behind the player.
   character_ids={part.id for part,_ in self.character_parts}|{self.player_id}
@@ -493,7 +493,19 @@ class Editor(QMainWindow):
   else:self.coyote_timer=max(0.,self.coyote_timer-dt)
   if self.jump_buffer>0 and self.coyote_timer>0:
    vel[1]=10.;self.physics.grounded.discard(p.id);self.jump_buffer=0.;self.coyote_timer=0.
-  self.physics.step(dt);new_touching=set()
+  self.physics.step(dt)
+  # Resolve projectile/NPC contacts once, then remove spent projectiles.
+  for pair in list(self.physics.contacts):
+   ids=list(pair)
+   if len(ids)!=2:continue
+   first=self.scene.objects.get(ids[0]);second=self.scene.objects.get(ids[1])
+   if first is None or second is None:continue
+   projectile=first if first.is_projectile else second if second.is_projectile else None
+   target=second if projectile is first else first if projectile is second else None
+   if projectile is not None and target is not None and target.is_npc and target.enabled:
+    ObjectProxy(target,self.scene_changed.emit,self.scene,self.physics,self.runner.dispatch).TakeDamage(projectile.damage,ObjectProxy(projectile,self.scene_changed.emit,self.scene,self.physics,self.runner.dispatch))
+    self.scene.remove(projectile.id);self.scene_changed.emit()
+  new_touching=set()
   current_contacts=set(self.physics.contacts)
   for pair in current_contacts-self.touching_pairs:
    ids=list(pair)
@@ -503,7 +515,7 @@ class Editor(QMainWindow):
      self.runner.dispatch("Touched",a.id,ObjectProxy(b,self.scene_changed.emit,self.scene))
      self.runner.dispatch("Touched",b.id,ObjectProxy(a,self.scene_changed.emit,self.scene))
   self.touching_pairs=current_contacts
-  for oid,o in self.scene.objects.items():
+  for oid,o in list(self.scene.objects.items()):
    if o.kind not in ("Part","Sphere","SpawnLocation"):continue
    if oid==p.id:continue
    if o and oid!=p.id and o.parent_id!=p.id and o.enabled and frozenset((p.id,oid)) not in current_contacts and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
