@@ -201,10 +201,10 @@ class Editor(QMainWindow):
  def open_project(self):
   path=QFileDialog.getOpenFileName(self,"Open project","","PyStudio Project (*.rbxpy)")[0]
   if path:
-   try:self.stop_test();self.scene=load_project(path);self.path=path;self.selected=self.scene.root_id;self.refresh_all()
+   try:self.stop_test();self.scene=load_project(path);self.path=path;self.undo_stack.clear();self.redo_stack.clear();self.selected=self.scene.root_id;self.refresh_all()
    except Exception as e:QMessageBox.critical(self,"Open failed",str(e))
  def new_project(self):
-  self.stop_test();self.scene=Scene();self.path=None;self.selected=self.scene.root_id;self.refresh_all()
+  self.stop_test();self.scene=Scene();self.path=None;self.undo_stack.clear();self.redo_stack.clear();self.selected=self.scene.root_id;self.refresh_all()
  def undo(self):
   if not self.undo_stack or self.playing:return
   self.redo_stack.append(copy.deepcopy(self.scene.to_dict()));self.scene=Scene.from_dict(self.undo_stack.pop());self.refresh_all()
