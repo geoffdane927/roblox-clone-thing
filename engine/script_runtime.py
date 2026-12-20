@@ -40,7 +40,7 @@ class ScriptRunner:
  def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={}
  def _env(self,s):
   parent=self.scene.objects.get(s.parent_id)
-  if not parent:return None
+  if not parent or not parent.enabled:return None
   workspace=SimpleNamespace()
   workspace.FindFirstChild=lambda n:next((ObjectProxy(o,self.changed) for o in self.scene.objects.values() if o.name==n),None)
   def log(*a):self.output(" ".join(map(str,a)))
@@ -78,7 +78,7 @@ class ScriptRunner:
    player=next((o for o in self.scene.objects.values() if o.name=="Player" and o.kind!="Script"),None)
    if player:args=(ObjectProxy(player,self.changed),)
   for s,env in list(self.scripts.values()):
-   if self.scene.objects.get(s.id) is not s or s.parent_id not in self.scene.objects:self.scripts.pop(s.id,None);continue
+   if self.scene.objects.get(s.id) is not s or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:self.scripts.pop(s.id,None);continue
    if s.run_on!=event or (target_id is not None and s.parent_id!=target_id):continue
    fn=env.get(names.get(event,""))
    if callable(fn):
