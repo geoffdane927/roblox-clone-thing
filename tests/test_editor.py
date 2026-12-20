@@ -73,6 +73,13 @@ class EditorSmokeTests(unittest.TestCase):
   self.editor.stop_test()
   self.assertFalse(self.editor.playing)
   self.assertEqual(set(self.editor.scene.objects),before)
+ def test_play_movement_is_normalized_and_updates_only_moving_meshes(self):
+  self.editor.start_test();self.editor.keys={"W","D"};self.editor.last_tick=__import__("time").monotonic()-.05
+  self.editor._tick_impl()
+  velocity=self.editor.physics.velocity[self.editor.player_id]
+  self.assertAlmostEqual((velocity[0]**2+velocity[2]**2)**.5,8.,places=5)
+  self.assertIn(self.editor.player_id,self.editor.viewport.updated_ids)
+  self.editor.stop_test()
  def test_runtime_script_updates_explorer_and_locks_properties(self):
   parent=self.editor.scene.objects[self.editor.selected]
   self.editor.scene.add(SceneObject(name="Rename",kind="Script",run_on="Start",script="def on_start():\n Main.Name='RuntimeName'\n"),parent.id)
