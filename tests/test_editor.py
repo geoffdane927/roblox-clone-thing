@@ -61,6 +61,9 @@ class EditorSmokeTests(unittest.TestCase):
    obj=self.editor.scene.add(SceneObject(name="Node"+str(i),kind="Script"),parent)
    parent=obj.id
   self.editor.refresh_all()
-  self.assertEqual(self.editor.tree.topLevelItem(0).childCount(),1)
+  self.assertEqual(self.editor.tree.topLevelItem(0).childCount(),2)
+  node=self.editor.tree.topLevelItem(0).child(1)
+  for _ in range(1199):node=node.child(0)
+  self.assertEqual(node.text(0),"Node1199")
 
 if __name__=="__main__":unittest.main()
