@@ -155,7 +155,7 @@ class PhysicsTests(unittest.TestCase):
  def test_motor_drives_attached_body_rotation(self):
   scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
   body=scene.add(SceneObject(position=[2,100,0],anchored=False,gravity_scale=0))
-  motor=SceneObject(kind="Motor",connected_to=body.id,motor_speed=90.,max_torque=1e9,axis=[0,1,0])
+  motor=SceneObject(kind="Motor",connected_to=body.id,motor_enabled=True,motor_speed=90.,max_torque=1e9,axis=[0,1,0])
   scene.add(motor,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.step(.1)
   self.assertGreater(body.rotation[1],0.)
  def test_disabled_joint_does_not_move_connected_bodies(self):
@@ -187,7 +187,7 @@ class PhysicsTests(unittest.TestCase):
  def test_hinge_motor_respects_angle_limits(self):
   scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
   body=scene.add(SceneObject(position=[2,100,0],anchored=False,gravity_scale=0))
-  joint=SceneObject(kind="Motor",connected_to=body.id,motor_speed=360.,max_torque=1e9,limits_enabled=True,lower_limit=-5.,upper_limit=5.)
+  joint=SceneObject(kind="Motor",connected_to=body.id,motor_enabled=True,motor_speed=360.,max_torque=1e9,limits_enabled=True,lower_limit=-5.,upper_limit=5.)
   scene.add(joint,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.step(.1)
   self.assertLessEqual(world.joint_angles[joint.id],5.0001)
   self.assertGreaterEqual(world.joint_angles[joint.id],-5.0001)
