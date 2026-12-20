@@ -24,7 +24,7 @@ class SceneViewport(gl.GLViewWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.setBackgroundColor((30,34,43))
         self.setCameraPosition(distance=22,elevation=22,azimuth=45)
-        self.first_person=False; self.camera_yaw=0.0; self.camera_pitch=0.0; self._ignore_mouse_warp=False; self._fp_position=(0.0,0.0,0.0)
+        self.first_person=False; self.camera_yaw=0.0; self.camera_pitch=0.0; self._ignore_mouse_warp=False; self._mouse_look_active=False; self._fp_position=(0.0,0.0,0.0)
         self.crosshair=QLabel("+",self); self.crosshair.setAlignment(Qt.AlignCenter)
         self.crosshair.setStyleSheet("QLabel { color: white; font-size: 24px; font-weight: bold; background: transparent; }")
         self.crosshair.setAttribute(Qt.WA_TransparentForMouseEvents,True); self.crosshair.hide()
@@ -84,15 +84,14 @@ class SceneViewport(gl.GLViewWidget):
         self._last_mouse_pos=None
         self.crosshair.show()
         self._position_crosshair()
-        self.setFocus(Qt.OtherFocusReason)
-        self.setCursor(Qt.BlankCursor)
-        self.grabMouse()
-        QCursor.setPos(self.mapToGlobal(self.rect().center()))
-        self._ignore_mouse_warp=True
+        # Never grab the application mouse: that blocks menus and dialogs.
+        # Mouse look starts only after clicking inside the viewport.
+        self._mouse_look_active=False
+        self.unsetCursor()
 
     def release_mouse_capture(self):
-        if self.mouseGrabber() is self:
-            self.releaseMouse()
+        self._mouse_look_active=False
+        self._ignore_mouse_warp=False
         self.unsetCursor()
         self._last_mouse_pos=None
 
@@ -214,21 +213,20 @@ class SceneViewport(gl.GLViewWidget):
 
     def mousePressEvent(self,event):
         if self.first_person:
-            if event.button()==Qt.LeftButton and self.mouseGrabber() is self:
+            if event.button()==Qt.LeftButton:
                 target=self.raycast(event.position().x(),event.position().y())
                 if target is not None:self.object_clicked.emit(target)
-                event.accept()
-                return
-            self.setFocus(Qt.MouseFocusReason)
-            self.setCursor(Qt.BlankCursor)
-            if self.mouseGrabber() is not self:
-                self.grabMouse()
+                self._mouse_look_active=True
+                self.setFocus(Qt.MouseFocusReason)
+                self.setCursor(Qt.BlankCursor)
+                QCursor.setPos(self.mapToGlobal(self.rect().center()))
+                self._ignore_mouse_warp=True
             event.accept()
             return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self,event):
-        if self.first_person and self.mouseGrabber() is self:
+        if self.first_person and self._mouse_look_active:
             pos=event.position().toPoint();center=self.rect().center()
             if self._ignore_mouse_warp and (pos-center).manhattanLength()<=1:
                 self._ignore_mouse_warp=False;event.accept();return
@@ -240,6 +238,11 @@ class SceneViewport(gl.GLViewWidget):
             event.accept()
             return
         super().mouseMoveEvent(event)
+
+    def leaveEvent(self,event):
+        # Moving to the menu bar or a dialog releases viewport mouse-look.
+        self.release_mouse_capture()
+        super().leaveEvent(event)
 
     def _camera_center(self):
         center=self.opts.get("center")
@@ -344,7 +347,7 @@ class SceneViewport(gl.GLViewWidget):
             obj=scene.objects.get(object_id);item=self.meshes.get(object_id)
             if obj is not None and item is not None and obj.enabled:
                 self._apply_transform(item,obj)
-                item.setVisible(self._within_render_distance(obj))
+                item.setVisible(self._object_visible(obj))
         self._sync_constraints(scene)
     def _set_item_color(self,object_id,obj):
         item=self.meshes.get(object_id)
