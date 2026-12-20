@@ -4,19 +4,34 @@ from engine.physics import PhysicsWorld
 
 class PhysicsTests(unittest.TestCase):
  def test_falling_body_lands_on_floor(self):
-  scene=Scene()
-  scene.add(SceneObject(name="Floor",position=[0,-1,0],size=[20,1,20],anchored=True))
+  scene=Scene();scene.add(SceneObject(name="Floor",position=[0,-1,0],size=[20,1,20],anchored=True))
   body=scene.add(SceneObject(name="Player",position=[0,3,0],size=[1,2,1],anchored=False))
   world=PhysicsWorld(scene)
   for _ in range(180):world.step(1/60)
-  self.assertAlmostEqual(body.position[1],0.5,places=2)
-  self.assertIn(body.id,world.grounded)
+  self.assertAlmostEqual(body.position[1],0.5,places=2);self.assertIn(body.id,world.grounded)
  def test_anchored_body_does_not_fall(self):
   scene=Scene();body=scene.add(SceneObject(position=[0,4,0],anchored=True));world=PhysicsWorld(scene)
   for _ in range(60):world.step(1/60)
   self.assertEqual(body.position,[0.,4.,0.])
- def test_gravity_scale_zero_falls_not(self):
+ def test_zero_gravity_body_stays_in_place(self):
   scene=Scene();body=scene.add(SceneObject(position=[0,4,0],anchored=False,gravity_scale=0));world=PhysicsWorld(scene)
   for _ in range(60):world.step(1/60)
   self.assertAlmostEqual(body.position[1],4.,places=5)
+ def test_side_collision_stops_fast_body(self):
+  scene=Scene();scene.add(SceneObject(name="Wall",position=[2,0,0],size=[1,10,10],anchored=True))
+  body=scene.add(SceneObject(name="Mover",position=[0,0,0],size=[1,1,1],anchored=False,gravity_scale=0))
+  world=PhysicsWorld(scene);world.set_velocity(body.id,[30,0,0]);world.step(.1)
+  self.assertLessEqual(body.position[0],.501);self.assertAlmostEqual(world.velocity[body.id][0],0.)
+ def test_non_collidable_part_is_ignored(self):
+  scene=Scene();scene.add(SceneObject(name="Ghost",position=[0,-1,0],size=[20,1,20],anchored=True,can_collide=False))
+  body=scene.add(SceneObject(position=[0,1,0],anchored=False));world=PhysicsWorld(scene)
+  for _ in range(60):world.step(1/60)
+  self.assertLess(body.position[1],-1.)
+ def test_invalid_dt_is_ignored(self):
+  scene=Scene();body=scene.add(SceneObject(position=[0,1,0],anchored=False));world=PhysicsWorld(scene)
+  world.step(float("nan"));world.step(-1);self.assertEqual(body.position,[0.,1.,0.])
+ def test_velocity_validation(self):
+  world=PhysicsWorld(Scene())
+  with self.assertRaises(ValueError):world.set_velocity("missing",[1,2])
+  with self.assertRaises(ValueError):world.set_velocity("missing",[1,float("inf"),3])
 if __name__=="__main__":unittest.main()
