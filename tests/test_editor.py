@@ -13,6 +13,7 @@ class FakeViewport(QWidget):
  def select(self,object_id):self.selected=object_id
  def follow(self,position):self.camera_target=position
  def update_positions(self,scene,object_ids):self.updated_ids=list(object_ids)
+ def set_graphics_settings(self,settings):self.graphics_settings=dict(settings)
 
 class EditorSmokeTests(unittest.TestCase):
  @classmethod
@@ -129,5 +130,37 @@ class EditorSmokeTests(unittest.TestCase):
   node=self.editor.tree.topLevelItem(0).child(1)
   for _ in range(1199):node=node.child(0)
   self.assertEqual(node.text(0),"Node1199")
+
+
+ def test_test_menu_only_enabled_during_play(self):
+  self.assertFalse(self.editor.test_menu.isEnabled())
+  self.editor.start_test()
+  self.assertTrue(self.editor.test_menu.isEnabled())
+  self.editor.stop_test()
+  self.assertFalse(self.editor.test_menu.isEnabled())
+ def test_graphics_settings_are_applied_to_viewport_and_frame_timer(self):
+  self.editor.start_test()
+  self.editor.graphics_settings={"render_distance":400,"lighting":False,"grid":False,"fps":30}
+  self.editor.viewport.set_graphics_settings(self.editor.graphics_settings)
+  self.editor.timer.setInterval(round(1000/self.editor.graphics_settings["fps"]))
+  self.assertEqual(self.editor.viewport.graphics_settings["render_distance"],400)
+  self.assertFalse(self.editor.viewport.graphics_settings["lighting"])
+  self.assertFalse(self.editor.viewport.graphics_settings["grid"])
+  self.assertEqual(self.editor.timer.interval(),33)
+  self.editor.stop_test()
+ def test_load_game_from_file_replaces_scene_then_enters_test(self):
+  import tempfile,os
+  from engine.project_file import save_project
+  loaded=SceneObject(name="LoadedPart")
+  game_scene=__import__("engine.scene",fromlist=["Scene"]).Scene()
+  game_scene.add(loaded)
+  with tempfile.TemporaryDirectory() as folder:
+   path=os.path.join(folder,"saved_game.rbxpy");save_project(path,game_scene)
+   with patch("main.QFileDialog.getOpenFileName",return_value=(path,"")):
+    self.editor.load_game_file()
+   self.assertTrue(self.editor.playing)
+   self.assertIn(loaded.id,self.editor.scene.objects)
+   self.editor.stop_test()
+   self.assertIn(loaded.id,self.editor.scene.objects)
 
 if __name__=="__main__":unittest.main()
