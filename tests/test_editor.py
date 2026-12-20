@@ -163,7 +163,7 @@ class EditorSmokeTests(unittest.TestCase):
   self.editor.apply_graphics_settings({"render_distance":400,"lighting":False,"grid":False,"fps":30})
   self.assertEqual(self.editor.viewport.graphics_settings["render_distance"],400)
   self.assertFalse(self.editor.viewport.graphics_settings["lighting"])
-  self.assertFalse(self.editor.viewport.graphics_settings["grid"])
+  self.assertNotIn("grid",self.editor.viewport.graphics_settings)
   self.assertEqual(self.editor.timer.interval(),33)
   self.editor.stop_test()
  def test_load_game_from_file_replaces_scene_then_enters_test(self):
