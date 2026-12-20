@@ -1,5 +1,5 @@
 import sys
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QDockWidget,QTreeWidget,QTreeWidgetItem,
  QFormLayout,QDoubleSpinBox,QCheckBox,QPushButton,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLabel,
@@ -15,7 +15,7 @@ class Editor(QMainWindow):
   self.scene=Scene(); self.selected=None; self.path=None; self.undo_stack=[]; self.redo_stack=[]; self._loading=False
   self.viewport=SceneViewport(); self.setCentralWidget(self.viewport)
   self.build_toolbar(); self.build_hierarchy(); self.build_properties(); self.build_script_panel()
-  self.runner=ScriptRunner(self.scene,self.refresh_view,lambda s:self.log.appendPlainText(s))
+  self.scene_changed.connect(self.refresh_view); self.script_output.connect(self.log.appendPlainText)\n  self.runner=ScriptRunner(self.scene,self.scene_changed.emit,self.script_output.emit)
   self.setStatusBar(QStatusBar()); self.statusBar().showMessage("Ready — create a Part or Sphere to begin")
   self.add_object("Part")
  def build_toolbar(self):
@@ -31,7 +31,7 @@ class Editor(QMainWindow):
   for key in ("name","x","y","z","rx","ry","rz","sx","sy","sz","mass","gravity_scale","friction","restitution","transparency"):
    if key=="name": widget=QLineEdit(); widget.editingFinished.connect(self.apply_properties)
    else:
-    widget=QDoubleSpinBox(); widget.setRange(-100000,100000); widget.setDecimals(3); widget.setSingleStep(.1); widget.valueChanged.connect(self.apply_properties)
+    widget=QDoubleSpinBox(); widget.setRange(-100000,100000); widget.setDecimals(3); widget.setSingleStep(.1); widget.editingFinished.connect(self.apply_properties)
    self.fields[key]=widget; self.form.addRow(key.replace("_"," ").title(),widget)
   for key in ("anchored","can_collide","enabled"):
    widget=QCheckBox(); widget.stateChanged.connect(self.apply_properties); self.fields[key]=widget; self.form.addRow(key.replace("_"," ").title(),widget)
