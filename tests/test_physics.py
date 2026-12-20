@@ -103,4 +103,12 @@ class PhysicsTests(unittest.TestCase):
   scene.remove(body.id);world.step(.01)
   self.assertNotIn(body.id,world.previous_position)
 
+
+ def test_external_teleport_does_not_create_artificial_velocity(self):
+  scene=Scene();body=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(body.id,[1,0,0])
+  world.step(.1);body.position=[50,100,0];world.step(.1)
+  self.assertAlmostEqual(body.position[0],50.1,places=5)
+  self.assertAlmostEqual(world.velocity[body.id][0],1.,places=5)
+
 if __name__=="__main__":unittest.main()
