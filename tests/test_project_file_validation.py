@@ -1,6 +1,8 @@
 import json,tempfile,unittest,zipfile
 from pathlib import Path
-from engine.project_file import load_project,FORMAT
+from engine.project_file import load_project,save_project,FORMAT
+from engine.scene import Scene,SceneObject
+from unittest.mock import patch
 
 class ProjectFileValidationTests(unittest.TestCase):
  def make_zip(self,path,manifest=None,entries=None):
@@ -19,6 +21,13 @@ class ProjectFileValidationTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"new.rbxpy";self.make_zip(p,{"format":FORMAT,"version":999,"scene":{}})
    with self.assertRaises(ValueError):load_project(p)
+ def test_save_rejects_too_many_archive_entries(self):
+  scene=Scene()
+  scene.add(SceneObject(name="One",kind="Script"))
+  scene.add(SceneObject(name="Two",kind="Script"))
+  with tempfile.TemporaryDirectory() as d:
+   with patch("engine.project_file.MAX_ENTRIES",2):
+    with self.assertRaises(ValueError):save_project(Path(d)/"too-many.rbxpy",scene)
  def test_non_integer_version_is_rejected(self):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"bad-version.rbxpy";self.make_zip(p,{"format":FORMAT,"version":"1","scene":{}})
