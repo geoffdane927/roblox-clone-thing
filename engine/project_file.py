@@ -10,6 +10,14 @@ MAX_ENTRIES=10000
 
 def save_project(path,scene):
     if not isinstance(scene,Scene):raise TypeError("Expected a Scene")
+    if len(scene.objects)>50000:raise ValueError("Scene contains too many objects")
+    script_count=sum(1 for obj in scene.objects.values() if obj.kind=="Script")
+    if 1+script_count>MAX_ENTRIES:raise ValueError("Project contains too many entries")
+    script_bytes=0
+    for obj in scene.objects.values():
+        if not isinstance(obj.script,str) or len(obj.script)>2_000_000:raise ValueError("Scene contains an invalid or oversized script")
+        script_bytes+=len(obj.script.encode("utf-8"))*2
+        if script_bytes>MAX_PROJECT_BYTES:raise ValueError("Project scripts exceed the 64 MB archive limit")
     raw_scene=scene.to_dict()
     if any(key!=obj.id for key,obj in scene.objects.items()):raise ValueError("Scene object map contains mismatched identifiers")
     validated_scene=Scene.from_dict(raw_scene)
@@ -19,8 +27,6 @@ def save_project(path,scene):
     except (TypeError,ValueError,OverflowError) as exc:raise ValueError("Scene contains invalid values") from exc
     if raw_signature!=valid_signature:raise ValueError("Scene contains invalid or inconsistent objects")
     scene=validated_scene
-    script_count=sum(1 for obj in scene.objects.values() if obj.kind=="Script")
-    if 1+script_count>MAX_ENTRIES:raise ValueError("Project contains too many entries")
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
     payload={"format":FORMAT,"version":VERSION,"scene":scene.to_dict()}
     fd,tmp=tempfile.mkstemp(prefix=path.name,suffix=".tmp",dir=str(path.parent));os.close(fd)
