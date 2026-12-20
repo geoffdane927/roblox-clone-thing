@@ -36,6 +36,21 @@ class ProjectFileValidationTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"bad-version.rbxpy";self.make_zip(p,{"format":FORMAT,"version":True,"scene":{}})
    with self.assertRaises(ValueError):load_project(p)
+ def test_duplicate_archive_names_are_rejected(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d)/"duplicate.rbxpy"
+   with zipfile.ZipFile(p,"w") as z:
+    z.writestr("project.json",json.dumps({"format":FORMAT,"version":1,"scene":{}}))
+    z.writestr("extra.txt","one");z.writestr("extra.txt","two")
+   with self.assertRaises(ValueError):load_project(p)
+ def test_oversized_script_entry_is_rejected(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d)/"large-script.rbxpy"
+   manifest={"format":FORMAT,"version":1,"scene":{"objects":[{"id":"script1","kind":"Script","parent_id":"workspace"}]}}
+   with zipfile.ZipFile(p,"w",compression=zipfile.ZIP_DEFLATED) as z:
+    z.writestr("project.json",json.dumps(manifest))
+    z.writestr("scripts/script1.py","x"*2_000_001)
+   with self.assertRaises(ValueError):load_project(p)
  def test_non_zip_file_is_rejected_cleanly(self):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"not-zip.rbxpy";p.write_text("not a zip")
