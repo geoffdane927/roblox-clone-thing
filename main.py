@@ -161,6 +161,7 @@ class Editor(QMainWindow):
    limits.setEnabled(k in ("Hinge","Motor"));lower.setEnabled(k in ("Hinge","Motor") and limits.isChecked());upper.setEnabled(k in ("Hinge","Motor") and limits.isChecked());motor.setEnabled(k in ("Hinge","Motor"))
   def kind_changed():
    if kind.currentData()=="Motor":motor.setChecked(True)
+   elif kind.currentData()=="Hinge":motor.setChecked(False)
    update_fields()
   kind.currentIndexChanged.connect(kind_changed);limits.toggled.connect(update_fields);update_fields()
   buttons=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
@@ -204,6 +205,7 @@ class Editor(QMainWindow):
    limits.setEnabled(k in ("Hinge","Motor"));lower.setEnabled(k in ("Hinge","Motor") and limits.isChecked());upper.setEnabled(k in ("Hinge","Motor") and limits.isChecked());motor.setEnabled(k in ("Hinge","Motor"))
   def kind_changed():
    if kind.currentData()=="Motor" and not motor.isChecked():motor.setChecked(True)
+   elif kind.currentData()=="Hinge":motor.setChecked(False)
    update_fields()
   kind.currentIndexChanged.connect(kind_changed);limits.toggled.connect(update_fields);update_fields()
   buttons=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
