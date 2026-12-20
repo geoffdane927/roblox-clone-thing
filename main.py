@@ -5,7 +5,7 @@ from PySide6.QtWidgets import *
 from engine.scene import Scene,SceneObject,uid
 from engine.project_file import save_project,load_project
 from engine.viewport import SceneViewport
-from engine.script_runtime import ScriptRunner
+from engine.script_runtime import ScriptRunner,ObjectProxy
 from engine.physics import PhysicsWorld
 
 class Editor(QMainWindow):
@@ -383,7 +383,7 @@ class Editor(QMainWindow):
   for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
    part=SceneObject(name=name,kind=kind,position=[self.player.position[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
-  self.physics=PhysicsWorld(self.scene);self.touching=set();self.jump_buffer=0.;self.coyote_timer=0.
+  self.physics=PhysicsWorld(self.scene);self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.
   self.runner.scene=self.scene;self.playing=True;self.runner.run();self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
   self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.test_menu.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump; press F1 or use the Test menu for settings and loading games")
   self.refresh_all();self.viewport.setFocus()
@@ -409,10 +409,19 @@ class Editor(QMainWindow):
   if self.jump_buffer>0 and self.coyote_timer>0:
    vel[1]=10.;self.physics.grounded.discard(p.id);self.jump_buffer=0.;self.coyote_timer=0.
   self.physics.step(dt);new_touching=set()
+  current_contacts=set(self.physics.contacts)
+  for pair in current_contacts-self.touching_pairs:
+   ids=list(pair)
+   if len(ids)==2:
+    a=self.scene.objects.get(ids[0]);b=self.scene.objects.get(ids[1])
+    if a is not None and b is not None:
+     self.runner.dispatch("Touched",a.id,ObjectProxy(b,self.scene_changed.emit,self.scene))
+     self.runner.dispatch("Touched",b.id,ObjectProxy(a,self.scene_changed.emit,self.scene))
+  self.touching_pairs=current_contacts
   for oid,o in self.scene.objects.items():
    if o.kind not in ("Part","Sphere","SpawnLocation"):continue
    if oid==p.id:continue
-   if o and oid!=p.id and o.parent_id!=p.id and o.enabled and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
+   if o and oid!=p.id and o.parent_id!=p.id and o.enabled and frozenset((p.id,oid)) not in current_contacts and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
     new_touching.add(oid)
     if oid not in self.touching:self.runner.dispatch("Touched",oid)
   self.touching=new_touching
