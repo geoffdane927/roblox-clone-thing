@@ -202,6 +202,36 @@ class PhysicsWorld:
                 current=sum(omega[i]*axis[i] for i in range(3))
                 for i in range(3):omega[i]+=axis[i]*(allowed-current)
 
+    @staticmethod
+    def _inverse_angular_mass(obj):
+        if obj is None or obj.anchored or not obj.enabled:return 0.0
+        inertia=max(.001,obj.mass*(obj.size[0]**2+obj.size[1]**2+obj.size[2]**2)/18.)
+        return 1.0/inertia
+
+    def _solve_hinge_axes(self,joint,a,b):
+        """Align both local hinge axes while leaving rotation around the axis free."""
+        axis_a=self._rotate_offset(a.rotation,joint.axis)
+        axis_b=self._rotate_offset(b.rotation,joint.axis)
+        la=math.sqrt(sum(x*x for x in axis_a));lb=math.sqrt(sum(x*x for x in axis_b))
+        if la<1e-9 or lb<1e-9:return
+        axis_a=[x/la for x in axis_a];axis_b=[x/lb for x in axis_b]
+        cross=[axis_b[1]*axis_a[2]-axis_b[2]*axis_a[1],axis_b[2]*axis_a[0]-axis_b[0]*axis_a[2],axis_b[0]*axis_a[1]-axis_b[1]*axis_a[0]]
+        sine=math.sqrt(sum(x*x for x in cross));cosine=max(-1.,min(1.,sum(axis_a[i]*axis_b[i] for i in range(3))))
+        if sine<1e-9:
+            if cosine>0:return
+            reference=[1.,0.,0.] if abs(axis_a[0])<.8 else [0.,0.,1.]
+            cross=[axis_b[1]*reference[2]-axis_b[2]*reference[1],axis_b[2]*reference[0]-axis_b[0]*reference[2],axis_b[0]*reference[1]-axis_b[1]*reference[0]]
+            sine=math.sqrt(sum(x*x for x in cross))
+            if sine<1e-9:return
+            angle=math.pi
+        else:angle=math.atan2(sine,cosine)
+        ia=self._inverse_angular_mass(a);ib=self._inverse_angular_mass(b);total=ia+ib
+        if total<=0:return
+        for i in range(3):
+            correction=cross[i]/sine*angle
+            if ia:a.rotation[i]=(a.rotation[i]-math.degrees(correction*ia/total))%360.
+            if ib:b.rotation[i]=(b.rotation[i]+math.degrees(correction*ib/total))%360.
+
     def solve_constraints(self,dt,iterations=8):
         """Solve scene joints with iterative inverse-mass position projection."""
         joints=[o for o in self.scene.objects.values() if o.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring") and o.enabled]
@@ -214,6 +244,7 @@ class PhysicsWorld:
             for joint in joints:
                 a=self.scene.objects.get(joint.parent_id);b=self.scene.objects.get(joint.connected_to)
                 if a is None or b is None or a is b or not a.enabled or not b.enabled:continue
+                if joint.kind in ("Hinge","Motor"):self._solve_hinge_axes(joint,a,b)
                 pa=self._anchor(a,joint.attachment_a);pb=self._anchor(b,joint.attachment_b)
                 delta=[pb[i]-pa[i] for i in range(3)]
                 distance=math.sqrt(sum(x*x for x in delta))
