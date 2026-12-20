@@ -74,7 +74,7 @@ class PhysicsTests(unittest.TestCase):
   self.assertLessEqual(body.position[0],1.951)
 
  def test_position_verlet_integrates_constant_acceleration(self):
-  scene=Scene();body=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0))
+  scene=Scene();body=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=1))
   world=PhysicsWorld(scene,gravity=(0,-10,0));world.step(.1)
   self.assertAlmostEqual(body.position[1],99.95,places=6)
   self.assertAlmostEqual(world.velocity[body.id][1],-1.,places=6)
