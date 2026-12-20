@@ -13,7 +13,7 @@ class Editor(QMainWindow):
  script_output=Signal(str)
  def __init__(self):
   super().__init__();self.setWindowTitle("PyStudio — Python Game Studio");self.resize(1500,940)
-  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.viewport.exit_first_person();self.script.setReadOnly(False);self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False
+  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False
   self.viewport=SceneViewport();self.setCentralWidget(self.viewport)
   self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts();self.build_test_menu()
   self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
@@ -388,7 +388,7 @@ class Editor(QMainWindow):
   self.refresh_all();self.viewport.setFocus()
  def stop_test(self):
   if not self.playing:return
-  self.timer.stop();self.runner.stop();self.scene=Scene.from_dict(self.play_snapshot);self.runner.scene=self.scene;self.playing=False;self.keys=set()
+  self.timer.stop();self.runner.stop();self.scene=Scene.from_dict(self.play_snapshot);self.runner.scene=self.scene;self.playing=False;self.keys=set();self.viewport.exit_first_person();self.script.setReadOnly(False)
   self.test_action.setText("▶ Test");self.stop_action.setEnabled(False);self.test_menu.setEnabled(False);self.refresh_all();self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id);self.statusBar().showMessage("Edit mode")
  def tick(self):
   try:self._tick_impl()
