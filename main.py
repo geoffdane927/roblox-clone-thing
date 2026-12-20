@@ -497,7 +497,7 @@ class Editor(QMainWindow):
   self.camera_yaw=self.viewport.camera_yaw;self.camera_pitch=self.viewport.camera_pitch
   yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
   self.runner.game_state.CameraPosition=Vector3(p.position[0],p.position[1]+1.15,p.position[2])
-  self.runner.game_state.CameraDirection=Vector3(math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch))
+  self.runner.game_state.CameraDirection=Vector3(*camera_forward(self.camera_yaw,self.camera_pitch))
   vel=self.physics.velocity.setdefault(p.id,[0.,0.,0.]);speed=14. if "SHIFT" in self.keys else 8.
   move_x=("D" in self.keys)-("A" in self.keys);move_z=("S" in self.keys)-("W" in self.keys)
   length=(move_x*move_x+move_z*move_z)**.5
