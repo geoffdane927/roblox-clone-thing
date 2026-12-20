@@ -310,4 +310,23 @@ class PhysicsTests(unittest.TestCase):
   self.assertLess(body.position[0],5.0)
   self.assertIn(frozenset((wall.id,body.id)),world.contacts)
 
+
+ def test_off_center_obb_impact_generates_angular_velocity(self):
+  floor=SceneObject(position=[-.7,-.5,0],size=[1,1,10],anchored=True)
+  body=SceneObject(position=[0,.45,0],size=[2,2,2],anchored=False,gravity_scale=0)
+  scene=Scene();scene.add(floor);scene.add(body)
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(body.id,[0,-10,0])
+  world._solve_dynamic_contacts([floor,body],1/60,iterations=1)
+  self.assertGreater(abs(world.angular_velocity.get(body.id,[0,0,0])[2]),1e-5)
+
+ def test_contact_impulse_changes_linear_velocity_without_moving_static_body(self):
+  floor=SceneObject(position=[0,0,0],size=[10,1,10],anchored=True)
+  body=SceneObject(position=[0,.4,0],size=[2,2,2],anchored=False,gravity_scale=0)
+  scene=Scene();scene.add(floor);scene.add(body)
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(body.id,[0,-5,0])
+  floor_position=floor.position[:]
+  world._solve_dynamic_contacts([floor,body],1/60,iterations=2)
+  self.assertEqual(floor.position,floor_position)
+  self.assertGreater(world.velocity[body.id][1],-5.)
+
 if __name__=="__main__":unittest.main()
