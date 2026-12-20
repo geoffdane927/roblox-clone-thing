@@ -150,7 +150,7 @@ class PhysicsTests(unittest.TestCase):
   body=scene.add(SceneObject(position=[4,100,0],anchored=False,gravity_scale=0))
   joint=SceneObject(kind="Hinge",connected_to=body.id,attachment_a=[1,0,0],attachment_b=[-1,0,0])
   scene.add(joint,anchor.id);PhysicsWorld(scene,gravity=(0,0,0)).step(1/60)
-  pa=PhysicsWorld._anchor(anchor,joint.attachment_a);pb=PhysicsWorld._anchor(body,joint.attachment_b)
+  world=PhysicsWorld(scene,gravity=(0,0,0));pa=world._anchor(anchor,joint.attachment_a);pb=world._anchor(body,joint.attachment_b)
   self.assertLess(math.dist(pa,pb),1e-4)
  def test_motor_drives_attached_body_rotation(self):
   scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
