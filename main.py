@@ -140,7 +140,9 @@ class Editor(QMainWindow):
    index=first.findData(self.selected)
    if index>=0:first.setCurrentIndex(index)
   if second.count()>1:second.setCurrentIndex(1 if second.currentIndex()==0 else 0)
-  length=QDoubleSpinBox();length.setRange(0,1e7);length.setDecimals(3);length.setValue(5.)
+  length=QDoubleSpinBox();length.setRange(0,1e7);length.setDecimals(3)
+  initial_a=self.scene.objects[first.currentData()];initial_b=self.scene.objects[second.currentData()]
+  length.setValue(math.dist(initial_a.position,initial_b.position))
   stiffness=QDoubleSpinBox();stiffness.setRange(0,1e7);stiffness.setDecimals(2);stiffness.setValue(500.)
   damping=QDoubleSpinBox();damping.setRange(0,1e7);damping.setDecimals(2);damping.setValue(10.)
   speed=QDoubleSpinBox();speed.setRange(-3600,3600);speed.setValue(90.)
