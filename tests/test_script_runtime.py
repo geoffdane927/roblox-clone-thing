@@ -153,6 +153,22 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.runner.run();self.runner.dispatch("Manual",self.parent.id)
   self.assertTrue(any("money: True 50.0" in line for line in self.output))
 
+ def test_npc_death_callback_runs_before_npc_is_disabled(self):
+  npc=self.scene.add(SceneObject(name="Guard",is_npc=True,health=10,max_health=10))
+  self.add_script("Died","def on_died(source):\n print('npc died:', game.Died)\n")
+  script=self.scene.children(npc.id)[0]
+  script.run_on="Died"
+  self.runner.run()
+  ObjectProxy(npc,self.runner.changed,self.scene,None,self.runner.dispatch).TakeDamage(20)
+  self.assertTrue(any("npc died: True" in line for line in self.output))
+  self.assertFalse(npc.enabled)
+
+ def test_spawned_event_is_global(self):
+  self.add_script("Spawned","def on_spawned():\n if game.Spawned:\n  print('spawned event')\n")
+  self.add_script("Manual","def on_manual():\n workspace.SpawnPart((0, 3, 0))\n")
+  self.runner.run();self.runner.dispatch("Manual",self.parent.id)
+  self.assertTrue(any("spawned event" in line for line in self.output))
+
  def test_proxy_exposes_customizable_constraint_properties(self):
   body=self.scene.add(SceneObject(name="DoorBody"))
   joint=self.scene.add(SceneObject(name="Spring",kind="Spring",connected_to=body.id),self.parent.id)
