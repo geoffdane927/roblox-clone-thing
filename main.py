@@ -35,12 +35,14 @@ class Editor(QMainWindow):
   form=QFormLayout(dialog)
   distance=QSpinBox();distance.setRange(25,2000);distance.setSingleStep(25);distance.setSuffix(" studs");distance.setValue(self.graphics_settings["render_distance"])
   lighting=QCheckBox("Enable shaded lighting");lighting.setChecked(self.graphics_settings["lighting"])
+  antialias=QCheckBox("Anti-aliasing (MSAA)");antialias.setChecked(self.graphics_settings.get("anti_aliasing",True))
+  quality=QComboBox();quality.addItems(["Low","Medium","High","Ultra"]);quality.setCurrentText(self.graphics_settings.get("quality","High"))
   fps=QComboBox();fps.addItems(["30","60","120"]);fps.setCurrentText(str(self.graphics_settings["fps"]))
-  form.addRow("Render distance",distance);form.addRow("Lighting",lighting);form.addRow("Frame-rate cap",fps)
+  form.addRow("Render distance",distance);form.addRow("Lighting",lighting);form.addRow("Edge smoothing",antialias);form.addRow("Geometry quality",quality);form.addRow("Frame-rate cap",fps)
   buttons=QDialogButtonBox(QDialogButtonBox.Apply|QDialogButtonBox.Cancel)
   buttons.button(QDialogButtonBox.Apply).clicked.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
   if dialog.exec()!=QDialog.Accepted:return
-  self.apply_graphics_settings({"render_distance":distance.value(),"lighting":lighting.isChecked(),"fps":int(fps.currentText())})
+  self.apply_graphics_settings({"render_distance":distance.value(),"lighting":lighting.isChecked(),"anti_aliasing":antialias.isChecked(),"quality":quality.currentText(),"fps":int(fps.currentText())})
   self.statusBar().showMessage("Graphics settings applied")
 
  def apply_graphics_settings(self,settings):
@@ -50,7 +52,9 @@ class Editor(QMainWindow):
   try:fps=int(settings.get("fps",60))
   except (AttributeError,TypeError,ValueError,OverflowError):fps=60
   if fps not in (30,60,120):fps=60
-  self.graphics_settings={"render_distance":max(25,min(2000,distance)),"lighting":bool(settings.get("lighting",True)),"fps":fps}
+  quality=str(settings.get("quality","High")).title()
+  if quality not in ("Low","Medium","High","Ultra"):quality="High"
+  self.graphics_settings={"render_distance":max(25,min(2000,distance)),"lighting":bool(settings.get("lighting",True)),"anti_aliasing":bool(settings.get("anti_aliasing",True)),"quality":quality,"fps":fps}
   self.viewport.set_graphics_settings(self.graphics_settings)
   self.timer.setInterval(max(1,round(1000/fps)))
 
