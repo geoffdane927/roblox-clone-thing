@@ -65,7 +65,7 @@ def update(dt):
     Main.Rotation = (0, Main.Rotation.y + 90 * dt, 0)
 ```
 
-Available globals include `Main`, `workspace.FindFirstChild(name)`, `Vector3`, `wait(seconds)`, `print(...)`, `math`, `time`, common collection helpers and common exception types. `Start` and `Update` callbacks run on the script worker; interaction and Manual callbacks currently run synchronously and should be short. Script top-level code executes during Test startup.
+Available globals include `Main`, `workspace.FindFirstChild(name)`, `Vector3`, `wait(seconds)`, `print(...)`, `math`, `time`, common collection helpers and common exception types. Scripts parented to a constraint can read and write `ConnectedTo`, `Axis`, `AttachmentA`, `AttachmentB`, `Length`, `Stiffness`, `Damping`, `MotorSpeed`, `MaxTorque`, `LimitsEnabled`, `LowerLimit`, `UpperLimit` and `MotorEnabled` through `Main`. `Start` and `Update` callbacks run on the script worker; interaction and Manual callbacks currently run synchronously and should be short. Script top-level code executes during Test startup.
 
 ## Validation and safety
 
