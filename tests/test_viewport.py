@@ -50,6 +50,8 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertEqual(viewport.camera_yaw,90)
   self.assertEqual(viewport.camera_pitch,85)
   self.assertEqual(viewport._fp_position,(1.0,2.0,3.0))
+  center=viewport.opts["center"]
+  self.assertEqual((center.x(),center.y(),center.z()),(1.0,2.0,3.0))
   viewport.exit_first_person()
   self.assertFalse(viewport.first_person)
   viewport.close()
