@@ -29,6 +29,7 @@ class PhysicsWorld:
         self._reported_velocity = {}
         self.forces = {}
         self.angular_velocity = {}
+        self.angular_acceleration = {}
         self.torques = {}
         self.joint_angles = {}
 
@@ -180,6 +181,10 @@ class PhysicsWorld:
                 body_omega=self.angular_velocity.setdefault(body.id,[0.,0.,0.])
                 projection=sum(body_omega[i]*axis[i] for i in range(3))
                 for i in range(3):body_omega[i]=axis[i]*projection
+                alpha=self.angular_acceleration.get(body.id)
+                if alpha is not None:
+                    projection=sum(alpha[i]*axis[i] for i in range(3))
+                    self.angular_acceleration[body.id]=[axis[i]*projection for i in range(3)]
         driven=b if self._inverse_mass(b)>0 else a
         sign=1. if driven is b else -1.
         if self._inverse_mass(driven)<=0:return
@@ -299,8 +304,12 @@ class PhysicsWorld:
         for obj in self.scene.objects.values():
             if self._inverse_mass(obj)<=0:continue
             omega=self.angular_velocity.get(obj.id)
-            if omega is not None:
-                for i in range(3):obj.rotation[i]=(obj.rotation[i]+math.degrees(omega[i]*dt))%360.
+            alpha=self.angular_acceleration.get(obj.id,[0.,0.,0.])
+            if omega is not None or any(alpha):
+                omega=self.angular_velocity.setdefault(obj.id,[0.,0.,0.])
+                for i in range(3):
+                    obj.rotation[i]=(obj.rotation[i]+math.degrees(omega[i]*dt+.5*alpha[i]*dt*dt))%360.
+                    omega[i]=max(-100.,min(100.,omega[i]+alpha[i]*dt))
         # Keep Verlet history consistent with positional corrections.
         for obj in self.scene.objects.values():
             if self._inverse_mass(obj)<=0:continue
@@ -383,12 +392,12 @@ class PhysicsWorld:
         sub = dt / steps
 
         for _ in range(steps):
+            self.angular_acceleration={}
             for obj in dynamic:
                 torque=self.torques.get(obj.id)
                 if torque is not None:
                     inertia=[max(.001,obj.mass*(obj.size[(i+1)%3]**2+obj.size[(i+2)%3]**2)/12.) for i in range(3)]
-                    omega=self.angular_velocity.setdefault(obj.id,[0.,0.,0.])
-                    for i in range(3):omega[i]=max(-100.,min(100.,omega[i]+torque[i]/inertia[i]*sub))
+                    self.angular_acceleration[obj.id]=[torque[i]/inertia[i] for i in range(3)]
             for obj in dynamic:
                 oid = obj.id
                 current = obj.position[:]
