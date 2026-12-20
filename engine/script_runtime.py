@@ -2,6 +2,7 @@
 import threading,time,traceback,math
 from types import SimpleNamespace
 from .scene import SceneObject
+class ScriptStopped(BaseException):pass
 class Vector3(SimpleNamespace):
  def __init__(self,x=0,y=0,z=0):
   if isinstance(x,(tuple,list,Vector3)) and y==0 and z==0:x,y,z=x
@@ -215,9 +216,17 @@ class ScriptRunner:
    try:seconds=float(seconds)
    except (TypeError,ValueError,OverflowError):raise ValueError("wait() needs a finite number")
    if not math.isfinite(seconds):raise ValueError("wait() needs a finite number")
-   return stop_event.wait(max(0.,min(seconds,10.)))
+   if stop_event.wait(max(0.,min(seconds,10.))):raise ScriptStopped()
+   return False
   return {"Main":ObjectProxy(parent,self.changed,self.scene,self.physics,self.dispatch),"workspace":workspace,"game":self.game_state,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"random":__import__("random"),"time":time,
    "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate,"dict":dict,"set":set,"sum":sum,"zip":zip,"sorted":sorted,"any":any,"all":all,"isinstance":isinstance,"Exception":Exception,"RuntimeError":RuntimeError,"ValueError":ValueError,"TypeError":TypeError,"KeyError":KeyError,"IndexError":IndexError,"ZeroDivisionError":ZeroDivisionError,"NameError":NameError,"AttributeError":AttributeError}}
+ def _run_start_callback(self,s,env,callback,run_event):
+  if run_event.is_set() or self.scene.objects.get(s.id) is not s:return
+  parent=self.scene.objects.get(s.parent_id)
+  if parent is None or not parent.enabled or not s.enabled:return
+  try:callback()
+  except ScriptStopped:pass
+  except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
  def run(self):
   self.stop();self.game_state=GameState();self.game_state.Started=True
   player=next((o for o in list(self.scene.objects.values()) if o.name=="Player" and o.enabled),None)
@@ -242,8 +251,7 @@ class ScriptRunner:
      env["game"].Started=True
      callback=env.get("on_game_started") or env.get("on_start")
      if callable(callback):
-      try:callback()
-      except Exception:self.output(traceback.format_exc());run_scripts.pop(s.id,None)
+      threading.Thread(target=self._run_start_callback,args=(s,env,callback,run_event),daemon=True).start()
    prev=time.monotonic()
    while not run_event.wait(.016):
     now=time.monotonic();dt=min(.1,now-prev);prev=now
