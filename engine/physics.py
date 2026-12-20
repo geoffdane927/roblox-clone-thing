@@ -350,6 +350,21 @@ class PhysicsWorld:
                 a[2]*b[0]-a[0]*b[2],
                 a[0]*b[1]-a[1]*b[0]]
 
+    def _inertia_world_apply(self, obj, vector):
+        """Apply the world-space box inertia tensor to a world vector."""
+        axes = rotation_axes(obj.rotation)
+        x, y, z = [max(.02, float(v)) for v in obj.size]
+        mass = max(.001, float(obj.mass))
+        moments = [max(.001, mass*(y*y+z*z)/12.0),
+                   max(.001, mass*(x*x+z*z)/12.0),
+                   max(.001, mass*(x*x+y*y)/12.0)]
+        result = [0.0, 0.0, 0.0]
+        for i in range(3):
+            component = sum(vector[k]*axes[i][k] for k in range(3)) * moments[i]
+            for k in range(3):
+                result[k] += axes[i][k] * component
+        return result
+
     def _inverse_inertia_world(self, obj, vector):
         """Apply the inverse box inertia tensor to a world-space vector."""
         if self._inverse_mass(obj) <= 0:
@@ -501,10 +516,13 @@ class PhysicsWorld:
         for _ in range(steps):
             self.angular_acceleration={}
             for obj in dynamic:
-                torque=self.torques.get(obj.id)
-                if torque is not None:
-                    inertia=[max(.001,obj.mass*(obj.size[(i+1)%3]**2+obj.size[(i+2)%3]**2)/12.) for i in range(3)]
-                    self.angular_acceleration[obj.id]=[torque[i]/inertia[i] for i in range(3)]
+                torque = self.torques.get(obj.id, [0.0, 0.0, 0.0])
+                omega = self.angular_velocity.get(obj.id, [0.0, 0.0, 0.0])
+                if any(abs(v) > 1e-10 for v in torque) or any(abs(v) > 1e-10 for v in omega):
+                    angular_momentum = self._inertia_world_apply(obj, omega)
+                    gyroscopic = self._cross(omega, angular_momentum)
+                    effective_torque = [torque[i]-gyroscopic[i] for i in range(3)]
+                    self.angular_acceleration[obj.id] = self._inverse_inertia_world(obj, effective_torque)
             for obj in dynamic:
                 oid = obj.id
                 current = obj.position[:]
