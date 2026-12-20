@@ -85,6 +85,11 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.add_script("Manual","def on_manual():\n print('again')\n")
   self.runner.run();self.runner.stop();self.runner.run();self.runner.dispatch("Manual",self.parent.id)
   self.assertTrue(any("again" in x for x in self.output))
+ def test_proxy_requires_boolean_flags(self):
+  proxy=ObjectProxy(self.parent,lambda:None)
+  with self.assertRaises(ValueError):proxy.Anchored="false"
+  proxy.Anchored=False
+  self.assertFalse(self.parent.anchored)
  def test_proxy_bounds_transforms_and_trims_name(self):
   proxy=ObjectProxy(self.parent,lambda:None)
   proxy.Name="  Door  ";proxy.Position=[1e99,-1e99,0]
