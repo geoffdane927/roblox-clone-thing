@@ -195,7 +195,7 @@ class Editor(QMainWindow):
   else:self.start_test()
  def start_test(self):
   self.play_snapshot=copy.deepcopy(self.scene.to_dict())
-  spawn=next((o for o in self.scene.objects.values() if o.kind=="SpawnLocation"),None);base=spawn.position[:] if spawn else [0.,0.,0.]
+  spawn=next((o for o in self.scene.objects.values() if o.kind=="SpawnLocation" and o.enabled),None);base=spawn.position[:] if spawn else [0.,0.,0.]
   self.floor=SceneObject(name="PlayFloor",kind="Part",position=[base[0],base[1]-.5,base[2]],size=[100,1,100],color=[.28,.31,.36],anchored=True);self.scene.add(self.floor)
   self.player=SceneObject(name="Player",kind="Part",position=[base[0],base[1]+2.1,base[2]],size=[1.2,2.6,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8,transparency=1.)
   self.scene.add(self.player);self.player_id=self.player.id;self.character_parts=[]
@@ -218,7 +218,10 @@ class Editor(QMainWindow):
   dt=min(.05,time.monotonic()-self.last_tick);self.last_tick=time.monotonic();p=self.scene.objects.get(self.player_id)
   if not p:return
   vel=self.physics.velocity.setdefault(p.id,[0.,0.,0.]);speed=8.
-  vel[0]=(("D" in self.keys)-("A" in self.keys))*speed;vel[2]=(("S" in self.keys)-("W" in self.keys))*speed
+  move_x=("D" in self.keys)-("A" in self.keys);move_z=("S" in self.keys)-("W" in self.keys)
+  length=(move_x*move_x+move_z*move_z)**.5
+  if length>0:move_x/=length;move_z/=length
+  vel[0]=move_x*speed;vel[2]=move_z*speed
   if "SPACE" in self.keys and p.id in self.physics.grounded:vel[1]=10.
   self.physics.step(dt);new_touching=set()
   for oid,o in list(self.scene.objects.items()):
