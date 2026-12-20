@@ -7,7 +7,7 @@ controllers and backwards compatibility.
 """
 import math
 
-from .collision import obb_contact
+from .collision import obb_contact, sweep_obb
 
 
 class PhysicsWorld:
@@ -113,34 +113,35 @@ class PhysicsWorld:
         return all(axis == i or abs(a.position[i] - b.position[i]) < ah[i] + bh[i] - 1e-9 for i in range(3))
 
     def move_axis(self, obj, axis, delta, solids):
-        """Sweep a translated OBB along one axis, clamping at the first SAT hit."""
+        """Sweep an OBB along one world axis and stop at the earliest SAT impact."""
         if abs(delta) < 1e-12:
             return False
-        start = obj.position[axis]
-        candidates = [other for other in solids
-                      if other.id != obj.id and other.enabled and other.can_collide]
-        obj.position[axis] = start + delta
-        hit = None
-        for other in candidates:
-            if obb_contact(obj, other) is None:
+        displacement = [0.0, 0.0, 0.0]
+        displacement[axis] = float(delta)
+        best_fraction = 1.0
+        hit_objects = []
+        for other in solids:
+            if other.id == obj.id or not other.enabled or not other.can_collide:
                 continue
-            hit = other
-            break
-        if hit is None:
+            # Initial overlaps are handled by resolve_overlaps before integration.
+            if obb_contact(obj, other) is not None:
+                continue
+            hit = sweep_obb(obj, other, displacement)
+            if hit is None:
+                continue
+            fraction, _normal = hit
+            if fraction <= best_fraction + 1e-8:
+                if fraction < best_fraction - 1e-8:
+                    hit_objects = []
+                best_fraction = min(best_fraction, fraction)
+                hit_objects.append(other)
+        if not hit_objects:
+            obj.position[axis] += delta
             return False
-        # Conservative binary search finds the first non-overlapping pose.
-        lo, hi = 0.0, 1.0
-        for _ in range(22):
-            mid = (lo + hi) * .5
-            obj.position[axis] = start + delta * mid
-            if any(obb_contact(obj, other) is not None for other in candidates):
-                hi = mid
-            else:
-                lo = mid
-        obj.position[axis] = start + delta * max(0.0, lo - 1e-6)
-        for other in candidates:
-            if obb_contact(obj, other) is not None or other is hit:
-                self.contacts.add(frozenset((obj.id, other.id)))
+        safe_fraction = max(0.0, best_fraction - 1e-6)
+        obj.position[axis] += delta * safe_fraction
+        for other in hit_objects:
+            self.contacts.add(frozenset((obj.id, other.id)))
         return True
 
     def resolve_overlaps(self, obj, solids):
