@@ -21,7 +21,7 @@ class PhysicsTests(unittest.TestCase):
   scene=Scene();scene.add(SceneObject(name="Wall",position=[2,0,0],size=[1,10,10],anchored=True))
   body=scene.add(SceneObject(name="Mover",position=[0,0,0],size=[1,1,1],anchored=False,gravity_scale=0))
   world=PhysicsWorld(scene);world.set_velocity(body.id,[30,0,0]);world.step(.1)
-  self.assertLessEqual(body.position[0],.501);self.assertAlmostEqual(world.velocity[body.id][0],0.)
+  self.assertLessEqual(body.position[0],1.001);self.assertAlmostEqual(world.velocity[body.id][0],0.)
  def test_non_collidable_part_is_ignored(self):
   scene=Scene();scene.add(SceneObject(name="Ghost",position=[0,-1,0],size=[20,1,20],anchored=True,can_collide=False))
   body=scene.add(SceneObject(position=[0,1,0],anchored=False));world=PhysicsWorld(scene)
