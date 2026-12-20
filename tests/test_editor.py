@@ -44,6 +44,15 @@ class EditorSmokeTests(unittest.TestCase):
   self.editor.select(restored.id)
   self.editor.delete_selected()
   self.assertEqual(self.editor.selected,self.editor.scene.root_id)
+ def test_script_objects_only_expose_script_properties(self):
+  parent=self.editor.scene.objects[self.editor.selected]
+  script=self.editor.scene.add(SceneObject(name="Logic",kind="Script"),parent.id)
+  self.editor.refresh_all();self.editor.select(script.id)
+  self.assertTrue(self.editor.fields["name"].isEnabled())
+  self.assertTrue(self.editor.fields["enabled"].isEnabled())
+  self.assertFalse(self.editor.fields["x"].isEnabled())
+  self.assertFalse(self.editor.fields["anchored"].isEnabled())
+  self.assertFalse(self.editor.color_button.isEnabled())
  def test_property_edits_and_undo_restore_values(self):
   self.editor.fields["name"].setText("Renamed")
   self.editor.apply_properties()
