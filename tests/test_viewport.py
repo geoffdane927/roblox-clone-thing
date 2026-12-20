@@ -31,8 +31,8 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertFalse(viewport.grid.visible())
   self.assertFalse(viewport.graphics_settings["lighting"])
   viewport.follow([450,0,0])
-  self.assertTrue(viewport.meshes[far.id].visible)
-  self.assertFalse(viewport.meshes[near.id].visible)
+  self.assertTrue(viewport.meshes[far.id].visible())
+  self.assertFalse(viewport.meshes[near.id].visible())
   viewport.close()
 
 if __name__=="__main__":unittest.main()
