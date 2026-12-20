@@ -1,6 +1,6 @@
 import os
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
-import unittest
+import unittest,time
 from PySide6.QtWidgets import QApplication,QWidget
 from unittest.mock import patch
 from main import Editor
@@ -84,9 +84,15 @@ class EditorSmokeTests(unittest.TestCase):
   parent=self.editor.scene.objects[self.editor.selected]
   self.editor.scene.add(SceneObject(name="Rename",kind="Script",run_on="Start",script="def on_start():\n Main.Name='RuntimeName'\n"),parent.id)
   self.editor.refresh_all();self.editor.start_test()
-  self.assertEqual(parent.name,"RuntimeName")
   self.assertFalse(self.editor.fields["x"].isEnabled())
-  self.assertIn("RuntimeName",[self.editor.tree.topLevelItem(0).child(i).text(0) for i in range(self.editor.tree.topLevelItem(0).childCount())])
+  deadline=time.monotonic()+1.
+  while time.monotonic()<deadline:
+   self.app.processEvents()
+   names=[self.editor.tree.topLevelItem(0).child(i).text(0) for i in range(self.editor.tree.topLevelItem(0).childCount())]
+   if "RuntimeName" in names:break
+   time.sleep(.005)
+  self.assertEqual(parent.name,"RuntimeName")
+  self.assertIn("RuntimeName",names)
   self.editor.stop_test()
  def test_explorer_build_handles_deep_hierarchies(self):
   parent=self.editor.scene.root_id
