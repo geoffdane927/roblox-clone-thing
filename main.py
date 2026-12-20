@@ -42,6 +42,7 @@ class Editor(QMainWindow):
 
  def show_graphics_settings(self):
   if not self.playing:return
+  self.viewport.release_mouse_capture()
   dialog=QDialog(self);dialog.setWindowTitle("Test Graphics Settings");dialog.setModal(True)
   form=QFormLayout(dialog)
   distance=QSpinBox();distance.setRange(25,2000);distance.setSingleStep(25);distance.setSuffix(" studs");distance.setValue(self.graphics_settings["render_distance"])
@@ -405,7 +406,26 @@ class Editor(QMainWindow):
   for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
    part=SceneObject(name=name,kind=kind,position=[self.player.position[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
-  self.physics=PhysicsWorld(self.scene);self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.;self.camera_yaw=0.;self.camera_pitch=0.
+  self.physics=PhysicsWorld(self.scene);self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.
+  # Point the initial camera at nearby level geometry instead of always looking
+  # down -Z, which can leave all placed parts behind the player.
+  character_ids={part.id for part,_ in self.character_parts}|{self.player_id}
+  candidates=[]
+  for obj in self.scene.objects.values():
+   if obj.id in character_ids or obj.kind not in ("Part","Sphere","SpawnLocation") or not obj.enabled or obj.transparency>=1.0:continue
+   dx=obj.position[0]-p.position[0];dy=obj.position[1]-(p.position[1]+1.15);dz=obj.position[2]-p.position[2]
+   horizontal=(dx*dx+dz*dz)**.5
+   if horizontal<1.0 and dy<0:continue
+   distance=(dx*dx+dy*dy+dz*dz)**.5
+   if distance>1e-6:candidates.append((distance,dx,dy,dz))
+  if candidates:
+   candidates.sort(key=lambda item:item[0])
+   nearby=candidates[:min(5,len(candidates))]
+   target=[sum(v[i+1] for v in nearby)/len(nearby) for i in range(3)]
+   horizontal=(target[0]*target[0]+target[2]*target[2])**.5
+   self.camera_yaw=math.degrees(math.atan2(target[0],-target[2]))%360.0 if horizontal>1e-4 else 0.0
+   self.camera_pitch=max(-35.0,min(35.0,math.degrees(math.atan2(target[1],max(horizontal,1e-4)))))
+  else:self.camera_yaw=0.;self.camera_pitch=-8.
   self.runner.scene=self.scene;self.playing=True;self.runner.run();self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
   self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.graphics_action.setEnabled(True);self.menu_stop_action.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.viewport.enter_first_person([part.id for part,_ in self.character_parts]);self.statusBar().showMessage("First-person Test — WASD move, mouse look, Space jump, Esc releases mouse; F1 opens graphics settings")
   self.refresh_all();self.viewport.setFocus()
