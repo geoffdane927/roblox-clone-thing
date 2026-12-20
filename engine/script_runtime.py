@@ -65,6 +65,8 @@ class ScriptRunner:
   def loop():
    for s,env in list(run_scripts.values()):
     if run_event.is_set():return
+    if self.scene.objects.get(s.id) is not s or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:
+     run_scripts.pop(s.id,None);continue
     if s.run_on=="Start" and callable(env.get("on_start")):
      try:env["on_start"]()
      except Exception:self.output(traceback.format_exc());run_scripts.pop(s.id,None)
