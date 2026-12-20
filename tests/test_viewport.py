@@ -68,6 +68,19 @@ class ViewportSyncTests(unittest.TestCase):
   viewport.exit_first_person()
   viewport.close()
 
+ def test_fully_transparent_colliders_are_not_rendered(self):
+  viewport=SceneViewport();scene=Scene()
+  # Play mode uses an invisible, collidable root body. It must remain in the
+  # scene for physics but must not write invisible fragments into the depth buffer.
+  player=scene.add(SceneObject(name="Player",transparency=1.0,anchored=False))
+  viewport.rebuild(scene)
+  self.assertIn(player.id,scene.objects)
+  self.assertNotIn(player.id,viewport.meshes)
+  visible=scene.add(SceneObject(name="Visible",transparency=.5))
+  viewport.rebuild(scene)
+  self.assertIn(visible.id,viewport.meshes)
+  viewport.close()
+
  def test_first_person_hides_local_character_and_restores_it_on_exit(self):
   viewport=SceneViewport();scene=Scene()
   player=scene.add(SceneObject(name="Player",transparency=1.0))
