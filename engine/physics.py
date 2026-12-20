@@ -463,6 +463,21 @@ class PhysicsWorld:
                 self._reported_velocity[oid] = velocity[:]
                 self.last_position[oid] = obj.position[:]
 
+    def _prune_inactive(self, active_ids):
+        """Discard integrator and force state for bodies no longer dynamic."""
+        for mapping in (self.velocity, self.previous_position, self.previous_dt,
+                        self.last_position, self._reported_velocity, self.forces,
+                        self.angular_velocity, self.angular_acceleration, self.torques):
+            for oid in list(mapping):
+                if oid not in active_ids:
+                    mapping.pop(oid, None)
+        self.grounded.intersection_update(active_ids)
+        joint_ids = {o.id for o in self.scene.objects.values()
+                     if o.kind in ("Hinge", "Motor") and o.enabled}
+        for joint_id in list(self.joint_angles):
+            if joint_id not in joint_ids:
+                self.joint_angles.pop(joint_id, None)
+
     def step(self, dt):
         try:
             dt = float(dt)
