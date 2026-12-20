@@ -51,7 +51,7 @@ class ScriptRunner:
     self.changed()
   self.thread=threading.Thread(target=loop,daemon=True);self.thread.start()
  def dispatch(self,event,target_id=None,*args):
-  names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key","Manual":"on_manual"}
+  names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key","Manual":"on_manual","KeyPressed":"on_key"}
   if event=="Touched" and not args:
    player=next((o for o in self.scene.objects.values() if o.name=="Player" and o.kind!="Script"),None)
    if player:args=(ObjectProxy(player,self.changed),)
