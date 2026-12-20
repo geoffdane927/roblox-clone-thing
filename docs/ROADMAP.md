@@ -21,11 +21,12 @@ This is an actively developed Python-first 3D editor. Checked items are implemen
 - [ ] Networking, replication, authority model and multiplayer testing
 
 ## Reliability and scale
-- [x] Defensive scene deserialization, duplicate-ID rejection, cycle repair and project archive limits
-- [x] Unit tests for hierarchy, project persistence, script events and physics edge cases
+- [x] Defensive scene deserialization, duplicate-ID rejection, linear-time hierarchy cycle repair and project archive limits
+- [x] Regression tests for hierarchy depth, project persistence/atomicity, script events, physics edge cases and editor workflows
 - [ ] Project schema migrations and recovery from corrupt archives
 - [ ] Autosave, crash recovery and incremental undo/redo
-- [ ] Automated GUI tests and cross-platform packaging
+- [~] Offscreen editor workflow and viewport mesh smoke tests; no interactive screenshot-level GUI automation
+- [ ] Cross-platform packaging
 - [ ] Large-scene performance profiling and spatial indexing
 - [ ] Script resource limits and a real process/container security boundary
 
