@@ -19,7 +19,7 @@ def save_project(path,scene):
         if not isinstance(obj.script,str) or len(obj.script)>2_000_000:raise ValueError("Scene contains an invalid or oversized script")
         try:encoded=obj.script.encode("utf-8")
         except UnicodeEncodeError as exc:raise ValueError("Scripts must contain valid UTF-8 text") from exc
-        script_bytes+=len(encoded)*2
+        script_bytes+=len(encoded)+len(json.dumps(obj.script,ensure_ascii=True).encode("utf-8"))
         if script_bytes>MAX_PROJECT_BYTES:raise ValueError("Project scripts exceed the 64 MB archive limit")
     raw_scene=scene.to_dict()
     if any(key!=obj.id for key,obj in scene.objects.items()):raise ValueError("Scene object map contains mismatched identifiers")
@@ -38,6 +38,7 @@ def save_project(path,scene):
             z.writestr("project.json",json.dumps(payload,allow_nan=False,indent=2))
             for obj in scene.objects.values():
                 if obj.kind=="Script":z.writestr("scripts/"+obj.id+".py",obj.script)
+            if sum(info.file_size for info in z.infolist())>MAX_PROJECT_BYTES:raise ValueError("Uncompressed project exceeds 64 MB")
         if os.path.getsize(tmp)>MAX_PROJECT_BYTES:raise ValueError("Project exceeds 64 MB")
         os.replace(tmp,path)
     finally:
