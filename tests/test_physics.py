@@ -3,6 +3,13 @@ from engine.scene import Scene,SceneObject
 from engine.physics import PhysicsWorld
 
 class PhysicsTests(unittest.TestCase):
+ def test_projectile_does_not_collide_with_its_owner(self):
+  scene=Scene()
+  player=scene.add(SceneObject(name="Player",position=[0,0,0],size=[1.2,2.6,1.2],anchored=False))
+  projectile=scene.add(SceneObject(name="Projectile",kind="Sphere",position=[0,0,0],size=[.5,.5,.5],anchored=False,is_projectile=True,owner_id=player.id))
+  world=PhysicsWorld(scene);world.step(1/60)
+  self.assertNotIn(frozenset((player.id,projectile.id)),world.contacts)
+
  def test_falling_body_lands_on_floor(self):
   scene=Scene();scene.add(SceneObject(name="Floor",position=[0,-1,0],size=[20,1,20],anchored=True))
   body=scene.add(SceneObject(name="Player",position=[0,3,0],size=[1,2,1],anchored=False))
