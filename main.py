@@ -15,13 +15,48 @@ class Editor(QMainWindow):
   super().__init__();self.setWindowTitle("PyStudio — Python Game Studio");self.resize(1500,940)
   self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False
   self.viewport=SceneViewport();self.setCentralWidget(self.viewport)
-  self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts()
+  self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts();self.build_test_menu()
   self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
   self.runner=ScriptRunner(self.scene,self.scene_changed.emit,self.script_output.emit)
   QApplication.instance().installEventFilter(self)
-  self.timer=QTimer(self);self.timer.timeout.connect(self.tick)
+  self.timer=QTimer(self);self.timer.timeout.connect(self.tick);self.graphics_settings={"render_distance":250,"lighting":True,"grid":True,"fps":60};self.viewport.set_graphics_settings(self.graphics_settings)
   self.setStatusBar(QStatusBar());self.add_object("Part")
   self.statusBar().showMessage("Edit mode — create a scene, then press Test")
+ def build_test_menu(self):
+  self.test_menu=self.menuBar().addMenu("Test")
+  self.graphics_action=QAction("Graphics Settings…",self);self.graphics_action.triggered.connect(self.show_graphics_settings);self.test_menu.addAction(self.graphics_action)
+  self.load_game_action=QAction("Load Game from File…",self);self.load_game_action.triggered.connect(self.load_game_file);self.test_menu.addAction(self.load_game_action)
+  self.test_menu.addSeparator();self.menu_stop_action=QAction("Stop Test",self);self.menu_stop_action.triggered.connect(self.stop_test);self.test_menu.addAction(self.menu_stop_action)
+  self.test_menu.setEnabled(False)
+
+ def show_graphics_settings(self):
+  if not self.playing:return
+  dialog=QDialog(self);dialog.setWindowTitle("Test Graphics Settings");dialog.setModal(True)
+  form=QFormLayout(dialog)
+  distance=QSpinBox();distance.setRange(25,2000);distance.setSingleStep(25);distance.setSuffix(" studs");distance.setValue(self.graphics_settings["render_distance"])
+  lighting=QCheckBox("Enable shaded lighting");lighting.setChecked(self.graphics_settings["lighting"])
+  grid=QCheckBox("Show editor grid");grid.setChecked(self.graphics_settings["grid"])
+  fps=QComboBox();fps.addItems(["30","60","120"]);fps.setCurrentText(str(self.graphics_settings["fps"]))
+  form.addRow("Render distance",distance);form.addRow("Lighting",lighting);form.addRow("Grid",grid);form.addRow("Frame-rate cap",fps)
+  buttons=QDialogButtonBox(QDialogButtonBox.Apply|QDialogButtonBox.Cancel)
+  buttons.button(QDialogButtonBox.Apply).clicked.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
+  if dialog.exec()!=QDialog.Accepted:return
+  self.graphics_settings={"render_distance":distance.value(),"lighting":lighting.isChecked(),"grid":grid.isChecked(),"fps":int(fps.currentText())}
+  self.viewport.set_graphics_settings(self.graphics_settings)
+  self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])))
+  self.statusBar().showMessage("Graphics settings applied")
+
+ def load_game_file(self):
+  path=QFileDialog.getOpenFileName(self,"Load game file","","PyStudio Game (*.rbxpy);;All files (*)")[0]
+  if not path:return
+  try:
+   if self.playing:self.stop_test()
+   loaded=load_project(path)
+   self.scene=loaded;self.path=path;self.undo_stack.clear();self.redo_stack.clear();self.selected=self.scene.root_id
+   self.refresh_all();self.start_test()
+  except Exception as exc:
+   QMessageBox.critical(self,"Game load failed",str(exc))
+
  def build_toolbar(self):
   bar=QToolBar("Studio");bar.setMovable(False);self.addToolBar(bar)
   actions=[("New",self.new_project),("Open",self.open_project),("Save",self.save_project),("Part",lambda:self.add_object("Part")),("Sphere",lambda:self.add_object("Sphere")),("Spawn",lambda:self.add_object("SpawnLocation")),("Script",lambda:self.add_object("Script")),("Duplicate",self.duplicate_selected),("Anchor",self.toggle_anchor),("Delete",self.delete_selected),("Run Script",self.run_selected_script),("Undo",self.undo),("Redo",self.redo)]
@@ -218,12 +253,12 @@ class Editor(QMainWindow):
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
   self.physics=PhysicsWorld(self.scene);self.touching=set()
   self.runner.scene=self.scene;self.playing=True;self.runner.run();self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
-  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, double-click an Explorer object to click it")
+  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.test_menu.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, Esc not bound; use the Test menu for settings and loading games")
   self.refresh_all();self.viewport.setFocus()
  def stop_test(self):
   if not self.playing:return
   self.timer.stop();self.runner.stop();self.scene=Scene.from_dict(self.play_snapshot);self.runner.scene=self.scene;self.playing=False;self.keys=set()
-  self.test_action.setText("▶ Test");self.stop_action.setEnabled(False);self.refresh_all();self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id);self.statusBar().showMessage("Edit mode")
+  self.test_action.setText("▶ Test");self.stop_action.setEnabled(False);self.test_menu.setEnabled(False);self.refresh_all();self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id);self.statusBar().showMessage("Edit mode")
  def tick(self):
   try:self._tick_impl()
   except Exception:
