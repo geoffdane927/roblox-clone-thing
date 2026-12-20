@@ -50,10 +50,10 @@ class ScriptRunner:
       except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
     self.changed()
   threading.Thread(target=loop,daemon=True).start()
- def dispatch(self,event,*args):
+ def dispatch(self,event,target_id=None,*args):
   names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key"}
   for s,env in list(self.scripts.values()):
-   if s.run_on!=event:continue
+   if s.run_on!=event or (target_id is not None and s.parent_id!=target_id):continue
    fn=env.get(names.get(event,""))
    if callable(fn):
     try:fn(*args)
