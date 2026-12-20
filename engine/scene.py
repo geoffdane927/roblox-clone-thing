@@ -33,12 +33,25 @@ class SceneObject:
     script:str=""
     enabled:bool=True
     run_on:str="Start"
+    connected_to:str=""
+    attachment_a:list[float]=field(default_factory=lambda:[0.,0.,0.])
+    attachment_b:list[float]=field(default_factory=lambda:[0.,0.,0.])
+    axis:list[float]=field(default_factory=lambda:[0.,1.,0.])
+    length:float=5.
+    stiffness:float=500.
+    damping:float=10.
+    motor_speed:float=90.
+    max_torque:float=1000.
+    lower_limit:float=-90.
+    upper_limit:float=90.
+    limits_enabled:bool=False
+    motor_enabled:bool=True
     def __post_init__(self):
         if not isinstance(self.name,str) or not self.name.strip(): self.name="Object"
         self.name=self.name.strip()[:256]
         if not isinstance(self.id,str) or not self.id or len(self.id)>128: raise ValueError("Object id must be a non-empty string of at most 128 characters")
         if self.parent_id is not None and (not isinstance(self.parent_id,str) or len(self.parent_id)>128): self.parent_id=None
-        if not isinstance(self.kind,str) or self.kind not in ("Workspace","Part","Sphere","SpawnLocation","Script"): self.kind="Part"
+        if not isinstance(self.kind,str) or self.kind not in ("Workspace","Part","Sphere","SpawnLocation","Script","Hinge","Motor","BallSocket","Weld","Rope","Spring"): self.kind="Part"
         self.position=_triple(self.position,[0,0,0])
         self.rotation=_triple(self.rotation,[0,0,0])
         self.size=_triple(self.size,[2,2,2],positive=True)
@@ -53,6 +66,19 @@ class SceneObject:
         if not isinstance(self.script,str): self.script=""
         if len(self.script)>2_000_000: raise ValueError("Script exceeds 2 MB")
         if self.run_on not in ("Start","Touched","Clicked","Update","Manual","KeyPressed"): self.run_on="Start"
+        if not isinstance(self.connected_to,str) or len(self.connected_to)>128:self.connected_to=""
+        self.attachment_a=_triple(self.attachment_a,[0,0,0])
+        self.attachment_b=_triple(self.attachment_b,[0,0,0])
+        self.axis=_triple(self.axis,[0,1,0])
+        axis_len=math.sqrt(sum(v*v for v in self.axis))
+        self.axis=[v/axis_len for v in self.axis] if axis_len>1e-9 else [0.,1.,0.]
+        for key,lo,hi in (("length",0.,1e7),("stiffness",0.,1e7),("damping",0.,1e7),("motor_speed",-3600.,3600.),("max_torque",0.,1e9),("lower_limit",-36000.,36000.),("upper_limit",-36000.,36000.)):
+            value=float(getattr(self,key))
+            if not math.isfinite(value):raise ValueError(key+" must be finite")
+            setattr(self,key,min(hi,max(lo,value)))
+        if self.lower_limit>self.upper_limit:self.lower_limit,self.upper_limit=self.upper_limit,self.lower_limit
+        if not isinstance(self.limits_enabled,bool):self.limits_enabled=False
+        if not isinstance(self.motor_enabled,bool):self.motor_enabled=True
     def to_dict(self): return asdict(self)
     @classmethod
     def from_dict(cls,data):
