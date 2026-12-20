@@ -11,6 +11,7 @@ from engine.physics import PhysicsWorld
 class Editor(QMainWindow):
  scene_changed=Signal()
  script_output=Signal(str)
+ item_equip_requested=Signal(str)
  def __init__(self):
   super().__init__();self.setWindowTitle("PyStudio — Python Game Studio");self.resize(1500,940)
   self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False;self.spawn_default_ground=False;self.held_item_id=None;self.held_item_restore=None
@@ -18,6 +19,8 @@ class Editor(QMainWindow):
   self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts();self.build_test_menu()
   self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
   self.runner=ScriptRunner(self.scene,self.scene_changed.emit,self.script_output.emit)
+  self.runner.equip_item_callback=self.item_equip_requested.emit
+  self.item_equip_requested.connect(self.equip_item_by_id)
   QApplication.instance().installEventFilter(self)
   self.timer=QTimer(self);self.timer.timeout.connect(self.tick);self.graphics_settings={"render_distance":250,"lighting":True,"fps":60};self.viewport.set_graphics_settings(self.graphics_settings)
   self.setStatusBar(QStatusBar());self.add_object("Part")
@@ -52,6 +55,10 @@ class Editor(QMainWindow):
   obj.anchored=True;obj.can_collide=False
   self.statusBar().showMessage("Holding "+obj.name+" — click to use, Q to drop")
   return True
+
+ def equip_item_by_id(self,object_id):
+  if not self.playing:return False
+  return self.pickup_item(object_id)
 
  def drop_held_item(self):
   if not self.playing or self.held_item_id is None:return False
