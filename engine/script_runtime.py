@@ -158,7 +158,7 @@ class ObjectProxy:
    o.enabled=False
   self._changed()
 class ScriptRunner:
- def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={};self.physics=None;self.game_state=GameState();self.camera_yaw=0.;self.camera_pitch=0.;self._start_lock=threading.Lock();self._start_local=threading.local()
+ def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={};self.physics=None;self.game_state=GameState();self.equip_item_callback=None;self.camera_yaw=0.;self.camera_pitch=0.;self._start_lock=threading.Lock();self._start_local=threading.local()
  def _env(self,s,stop_event):
   parent=self.scene.objects.get(s.parent_id)
   if not parent or not parent.enabled:return None
@@ -217,6 +217,15 @@ class ScriptRunner:
    return [proxy(o) for o in list(self.scene.objects.values()) if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled and sum((o.position[i]-center[i])**2 for i in range(3))<=radius*radius]
   workspace.GetPartsInRadius=get_parts_in_radius
   workspace.Destroy=lambda obj:(self.scene.remove(obj._obj.id if isinstance(obj,ObjectProxy) else str(obj)),self.changed())
+  def equip_item(item):
+   if not isinstance(item,ObjectProxy):raise TypeError("EquipItem expects an object such as Main")
+   obj=item._obj
+   if self.scene.objects.get(obj.id) is not obj or obj.kind not in ("Part","Sphere","SpawnLocation") or not obj.enabled:raise ValueError("Only an enabled physical scene object can be equipped")
+   obj.is_item=True
+   self.changed()
+   if self.equip_item_callback:self.equip_item_callback(obj.id)
+   return True
+  self.game_state.EquipItem=equip_item
   def log(*a):self.output(" ".join(map(str,a)))
   def safe_wait(seconds=.03):
    try:seconds=float(seconds)
