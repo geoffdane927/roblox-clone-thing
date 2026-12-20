@@ -103,6 +103,9 @@ class Editor(QMainWindow):
     item.setText(0,obj.name);item.setText(1,obj.kind)
    stack.extend(item.child(i) for i in range(item.childCount()))
   if self.selected in self.scene.objects:self.update_properties()
+  if self.playing and hasattr(self,"physics"):
+   self.moving_ids=[o.id for o in self.scene.objects.values() if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled and not o.anchored]
+   self.moving_ids.extend(part.id for part,_ in getattr(self,"character_parts",[]))
  def select(self,oid):
   self.selected=oid;self.viewport.select(oid);self.update_properties();self.load_script()
   for it in self.tree.findItems("",Qt.MatchContains|Qt.MatchRecursive,0):
@@ -232,7 +235,7 @@ class Editor(QMainWindow):
   vel[0]=move_x*speed;vel[2]=move_z*speed
   if "SPACE" in self.keys and p.id in self.physics.grounded:vel[1]=10.
   self.physics.step(dt);new_touching=set()
-  for oid,o in list(self.scene.objects.items()):
+  for oid,o in self.scene.objects.items():
    if o.kind not in ("Part","Sphere","SpawnLocation"):continue
    if oid==p.id:continue
    if o and oid!=p.id and o.parent_id!=p.id and o.enabled and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
@@ -240,7 +243,7 @@ class Editor(QMainWindow):
     if oid not in self.touching:self.runner.dispatch("Touched",oid)
   self.touching=new_touching
   for part,offset in self.character_parts:part.position=[p.position[i]+offset[i] for i in range(3)]
-  self.viewport.follow(p.position);self.refresh_view()
+  self.viewport.follow(p.position);self.viewport.update_positions(self.scene,self.moving_ids)
  def eventFilter(self,obj,event):
   if self.playing and event.type() in (QEvent.KeyPress,QEvent.KeyRelease):
    mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"};key=mapping.get(event.key())
