@@ -73,6 +73,12 @@ class EditorSmokeTests(unittest.TestCase):
   self.editor.stop_test()
   self.assertFalse(self.editor.playing)
   self.assertEqual(set(self.editor.scene.objects),before)
+ def test_character_visuals_spawn_around_player_body(self):
+  self.editor.start_test()
+  for part,offset in self.editor.character_parts:
+   expected=[self.editor.player.position[i]+offset[i] for i in range(3)]
+   self.assertEqual(part.position,expected)
+  self.editor.stop_test()
  def test_play_movement_is_normalized_and_updates_only_moving_meshes(self):
   self.editor.start_test();self.editor.player.friction=0.;self.editor.keys={"W","D"};self.editor.last_tick=__import__("time").monotonic()-.05
   self.editor._tick_impl()
