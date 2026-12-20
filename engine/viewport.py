@@ -65,8 +65,8 @@ class SceneViewport(gl.GLViewWidget):
         self.camera_yaw=float(yaw)
         self.camera_pitch=max(-85.0,min(85.0,float(pitch)))
         self.setCameraPosition(pos=QVector3D(*[float(v) for v in position]),
-                               distance=0.05,elevation=self.camera_pitch,
-                               azimuth=self.camera_yaw)
+                               distance=0.05,elevation=-self.camera_pitch,
+                               azimuth=-self.camera_yaw)
 
     def _position_crosshair(self):
         self.crosshair.setGeometry((self.width()-32)//2,(self.height()-32)//2,32,32)
@@ -90,7 +90,7 @@ class SceneViewport(gl.GLViewWidget):
             pos=event.position().toPoint()
             if self._last_mouse_pos is not None:
                 delta=pos-self._last_mouse_pos
-                self.camera_yaw=(self.camera_yaw-delta.x()*0.18)%360.0
+                self.camera_yaw=(self.camera_yaw+delta.x()*0.18)%360.0
                 self.camera_pitch=max(-85.0,min(85.0,self.camera_pitch-delta.y()*0.18))
             self._last_mouse_pos=pos
             event.accept()
