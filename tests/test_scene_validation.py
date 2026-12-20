@@ -17,4 +17,15 @@ class SceneValidationTests(unittest.TestCase):
  def test_recursive_delete_handles_hierarchy(self):
   s=Scene();a=s.add(SceneObject(name="A"));b=s.add(SceneObject(name="B"),a.id);c=s.add(SceneObject(name="C"),b.id)
   s.remove(a.id);self.assertNotIn(b.id,s.objects);self.assertNotIn(c.id,s.objects)
+ def test_name_is_trimmed_and_bounded(self):
+  o=SceneObject(name="  "+("x"*400)+"  ")
+  self.assertEqual(len(o.name),256);self.assertEqual(o.name[0],"x")
+ def test_invalid_parent_is_repaired(self):
+  s=Scene.from_dict({"objects":[{"id":"child","kind":"Part","parent_id":"missing"}]})
+  self.assertEqual(s.objects["child"].parent_id,s.root_id)
+ def test_invalid_object_rows_are_skipped(self):
+  s=Scene.from_dict({"objects":[None,[],{"id":"ok","kind":"Part"}]})
+  self.assertIn("ok",s.objects);self.assertEqual(len(s.objects),2)
+ def test_oversized_scene_is_rejected(self):
+  with self.assertRaises(ValueError):Scene.from_dict({"objects":[{}]*50001})
 if __name__=="__main__":unittest.main()
