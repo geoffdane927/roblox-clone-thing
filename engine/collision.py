@@ -144,47 +144,92 @@ def _corners(center, axes, half):
     return result
 
 
+def _clip_polygon(poly, normal, offset, keep_less=True):
+    """Clip a convex polygon against normal·point <= offset (or >=)."""
+    if not poly:
+        return []
+    output = []
+    previous = poly[-1]
+    previous_distance = _dot(normal, previous) - offset
+    previous_inside = previous_distance <= 1e-8 if keep_less else previous_distance >= -1e-8
+    for current in poly:
+        current_distance = _dot(normal, current) - offset
+        current_inside = current_distance <= 1e-8 if keep_less else current_distance >= -1e-8
+        if current_inside != previous_inside:
+            denominator = previous_distance-current_distance
+            if abs(denominator) > 1e-12:
+                fraction = previous_distance/denominator
+                output.append([previous[i]+(current[i]-previous[i])*fraction for i in range(3)])
+        if current_inside:
+            output.append(current)
+        previous, previous_distance, previous_inside = current, current_distance, current_inside
+    return output
+
+
+def _face_manifold(reference, incident, reference_normal, reference_axis, tolerance):
+    ref_axes = rotation_axes(reference.rotation)
+    inc_axes = rotation_axes(incident.rotation)
+    ref_half = [max(.01,float(v))*.5 for v in reference.size]
+    inc_half = [max(.01,float(v))*.5 for v in incident.size]
+    sign = 1.0 if _dot(ref_axes[reference_axis],reference_normal) >= 0 else -1.0
+    ref_normal = [v*sign for v in ref_axes[reference_axis]]
+    ref_center = [reference.position[k]+ref_normal[k]*ref_half[reference_axis] for k in range(3)]
+
+    # Select the incident face whose outward normal points most directly
+    # against the reference face normal.
+    incident_axis = max(range(3),key=lambda i:abs(_dot(inc_axes[i],ref_normal)))
+    incident_sign = -1.0 if _dot(inc_axes[incident_axis],ref_normal)>0 else 1.0
+    incident_center = [incident.position[k]+inc_axes[incident_axis][k]*inc_half[incident_axis]*incident_sign for k in range(3)]
+    side_indices = [i for i in range(3) if i!=incident_axis]
+    polygon=[]
+    for first,second in ((-1.,-1.),(1.,-1.),(1.,1.),(-1.,1.)):
+        signs={side_indices[0]:first,side_indices[1]:second}
+        point=[incident_center[k]+sum(inc_axes[i][k]*inc_half[i]*signs.get(i,0.) for i in side_indices) for k in range(3)]
+        polygon.append(point)
+
+    ref_sides=[i for i in range(3) if i!=reference_axis]
+    for side in ref_sides:
+        axis=ref_axes[side]
+        center_projection=_dot(axis,ref_center)
+        polygon=_clip_polygon(polygon,axis,center_projection+ref_half[side],True)
+        polygon=_clip_polygon(polygon,axis,center_projection-ref_half[side],False)
+        if not polygon:
+            return []
+    points=[]
+    for point in polygon:
+        separation=_dot([point[i]-ref_center[i] for i in range(3)],ref_normal)
+        if separation <= tolerance and separation >= -max(ref_half[reference_axis]+inc_half[incident_axis],tolerance):
+            # Midpoint between the incident vertex and its projection onto
+            # the reference face reduces bias for finite penetration.
+            contact=[point[i]-ref_normal[i]*separation*.5 for i in range(3)]
+            if not any(math.dist(contact,old)<1e-5 for old in points):
+                points.append(contact)
+    return points[:4]
+
+
 def obb_manifold(a, b, tolerance=1e-6):
     """Return (normal A->B, penetration, contact_points).
 
-    SAT determines the exact overlap and normal. A clipped-feature approximation
-    gathers all corners lying inside the opposite OBB and close to the contact
-    plane. This gives stable multi-point patches for face/edge contacts without
-    introducing duplicate corner contacts.
+    SAT gives the exact penetration and normal. Face contacts use Sutherland-
+    Hodgman clipping of the incident face against the four reference-face side
+    planes. Edge-edge contacts fall back to the midpoint of opposing support
+    features, which is the appropriate single-point manifold for that feature.
     """
-    contact = obb_contact(a, b)
+    contact=obb_contact(a,b)
     if contact is None:
         return None
-    normal, penetration, fallback = contact
-    aa, ba = rotation_axes(a.rotation), rotation_axes(b.rotation)
-    ah = [max(.01, float(v)) * .5 for v in a.size]
-    bh = [max(.01, float(v)) * .5 for v in b.size]
-    center_a, center_b = list(a.position), list(b.position)
-    # Mid-plane between the two support faces along the collision normal.
-    support_a = _support(center_a, aa, ah, normal)
-    support_b = _support(center_b, ba, bh, [-v for v in normal])
-    plane = [(support_a[i] + support_b[i]) * .5 for i in range(3)]
-    points = []
-    for point in _corners(center_a, aa, ah):
-        if _inside_obb(point, center_b, ba, bh):
-            if abs(_dot([point[i]-plane[i] for i in range(3)], normal)) <= penetration + tolerance:
-                points.append(point)
-    for point in _corners(center_b, ba, bh):
-        if _inside_obb(point, center_a, aa, ah):
-            if abs(_dot([point[i]-plane[i] for i in range(3)], normal)) <= penetration + tolerance:
-                points.append(point)
-    unique = []
-    for point in points:
-        if not any(math.dist(point, old) < 1e-5 for old in unique):
-            unique.append(point)
-    if not unique:
-        unique = [fallback]
-    # Keep a bounded patch; spread points across the face rather than clustering.
-    if len(unique) > 4:
-        chosen = [unique[0]]
-        while len(chosen) < 4:
-            candidate = max((p for p in unique if p not in chosen),
-                            key=lambda p: min(sum((p[i]-q[i])**2 for i in range(3)) for q in chosen))
-            chosen.append(candidate)
-        unique = chosen
-    return normal, penetration, unique
+    normal,penetration,fallback=contact
+    aa,ba=rotation_axes(a.rotation),rotation_axes(b.rotation)
+    align_a=[abs(_dot(axis,normal)) for axis in aa]
+    align_b=[abs(_dot(axis,normal)) for axis in ba]
+    best_a=max(range(3),key=lambda i:align_a[i])
+    best_b=max(range(3),key=lambda i:align_b[i])
+    if align_a[best_a] > 1.0-1e-6:
+        points=_face_manifold(a,b,normal,best_a,tolerance)
+    elif align_b[best_b] > 1.0-1e-6:
+        points=_face_manifold(b,a,[-v for v in normal],best_b,tolerance)
+    else:
+        points=[]
+    if not points:
+        points=[fallback]
+    return normal,penetration,points[:4]
