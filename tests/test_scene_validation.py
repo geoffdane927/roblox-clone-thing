@@ -49,4 +49,22 @@ class SceneValidationTests(unittest.TestCase):
   self.assertEqual(len(s.objects),1)
  def test_oversized_scene_is_rejected(self):
   with self.assertRaises(ValueError):Scene.from_dict({"objects":[{}]*50001})
+
+ def test_joint_properties_are_normalized(self):
+  joint=SceneObject(kind="Spring",connected_to="part-b",axis=[0,0,0],length=-4,stiffness=1e9,damping=-1,motor_speed=9999,lower_limit=50,upper_limit=-50)
+  self.assertEqual(joint.axis,[0.,1.,0.])
+  self.assertEqual(joint.length,0.)
+  self.assertEqual(joint.stiffness,1e7)
+  self.assertEqual(joint.damping,0.)
+  self.assertEqual(joint.motor_speed,3600.)
+  self.assertEqual((joint.lower_limit,joint.upper_limit),(-50.,50.))
+ def test_constraint_with_missing_endpoint_is_removed_on_load(self):
+  data={"objects":[{"id":"workspace","kind":"Workspace"},{"id":"a","kind":"Part","parent_id":"workspace"},{"id":"j","kind":"Rope","parent_id":"a","connected_to":"missing"}]}
+  scene=Scene.from_dict(data)
+  self.assertNotIn("j",scene.objects)
+ def test_constraint_with_non_physical_endpoint_is_removed_on_load(self):
+  data={"objects":[{"id":"workspace","kind":"Workspace"},{"id":"a","kind":"Part","parent_id":"workspace"},{"id":"script","kind":"Script","parent_id":"workspace"},{"id":"j","kind":"Hinge","parent_id":"a","connected_to":"script"}]}
+  scene=Scene.from_dict(data)
+  self.assertNotIn("j",scene.objects)
+
 if __name__=="__main__":unittest.main()
