@@ -18,20 +18,21 @@ class ObjectProxy:
    if not isinstance(val,(tuple,list)) or len(val)!=3:raise ValueError(k+" needs 3 values")
    values=[float(x) for x in val]
    if not all(math.isfinite(x) for x in values):raise ValueError(k+" values must be finite")
-   if k=="Size":values=[max(.02,x) for x in values]
+   if k=="Size":values=[min(1e7,max(.02,x)) for x in values]
+   else:values=[min(1e7,max(-1e7,x)) for x in values]
    if k=="Color":values=[min(1.,max(0.,x)) for x in values]
    setattr(o,v[k],values)
   elif k in p:
    if k=="Name":
     if not isinstance(val,str) or not val.strip():raise ValueError("Name must be a non-empty string")
-    o.name=val[:256]
+    o.name=val.strip()[:256]
    elif k in ("Anchored","CanCollide","Enabled"):setattr(o,p[k],bool(val))
    else:
     number=float(val)
     if not math.isfinite(number):raise ValueError(k+" must be finite")
     limits={"Mass":(.001,1e9),"GravityScale":(-1000.,1000.),"Transparency":(0.,1.),"Restitution":(0.,1.)}
     if k in limits:number=min(limits[k][1],max(limits[k][0],number))
-    elif k=="Friction":number=max(0.,number)
+    elif k=="Friction":number=min(1000.,max(0.,number))
     setattr(o,p[k],number)
   else:raise AttributeError("Unknown property "+k)
   self._changed()
@@ -43,7 +44,12 @@ class ScriptRunner:
   workspace=SimpleNamespace()
   workspace.FindFirstChild=lambda n:next((ObjectProxy(o,self.changed) for o in self.scene.objects.values() if o.name==n),None)
   def log(*a):self.output(" ".join(map(str,a)))
-  return {"Main":ObjectProxy(parent,self.changed),"workspace":workspace,"Vector3":Vector3,"wait":lambda t=.03:self.stop_event.wait(max(0,min(float(t),10))),"print":log,"math":__import__("math"),"time":time,
+  def safe_wait(seconds=.03):
+   try:seconds=float(seconds)
+   except (TypeError,ValueError,OverflowError):raise ValueError("wait() needs a finite number")
+   if not math.isfinite(seconds):raise ValueError("wait() needs a finite number")
+   return self.stop_event.wait(max(0.,min(seconds,10.)))
+  return {"Main":ObjectProxy(parent,self.changed),"workspace":workspace,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"time":time,
    "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate}}
  def run(self):
   self.stop();self.stop_event.clear();self.scripts={}
@@ -54,28 +60,30 @@ class ScriptRunner:
     if env is None:continue
     exec(compile(s.script,s.name+".py","exec"),env,env);self.scripts[s.id]=(s,env)
     if s.run_on=="Start" and callable(env.get("on_start")):env["on_start"]()
-   except Exception:self.output(traceback.format_exc())
+   except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
   def loop():
    prev=time.monotonic()
    while not self.stop_event.wait(.016):
     now=time.monotonic();dt=min(.1,now-prev);prev=now
     for s,env in list(self.scripts.values()):
+     if self.scene.objects.get(s.id) is not s or s.parent_id not in self.scene.objects:self.scripts.pop(s.id,None);continue
      if s.run_on=="Update" and callable(env.get("update")):
       try:env["update"](dt)
       except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
     self.changed()
   self.thread=threading.Thread(target=loop,daemon=True);self.thread.start()
  def dispatch(self,event,target_id=None,*args):
-  names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key","Manual":"on_manual","KeyPressed":"on_key"}
+  names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key","Manual":"on_manual"}
   if event=="Touched" and not args:
    player=next((o for o in self.scene.objects.values() if o.name=="Player" and o.kind!="Script"),None)
    if player:args=(ObjectProxy(player,self.changed),)
   for s,env in list(self.scripts.values()):
+   if self.scene.objects.get(s.id) is not s or s.parent_id not in self.scene.objects:self.scripts.pop(s.id,None);continue
    if s.run_on!=event or (target_id is not None and s.parent_id!=target_id):continue
    fn=env.get(names.get(event,""))
    if callable(fn):
     try:fn(*args)
-    except Exception:self.output(traceback.format_exc())
+    except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
  def stop(self):
   self.stop_event.set();self.scripts.clear()
   thread=getattr(self,"thread",None)
