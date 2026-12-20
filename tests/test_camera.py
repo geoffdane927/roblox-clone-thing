@@ -1,5 +1,5 @@
 import unittest
-from engine.camera import camera_forward,camera_right,camera_up
+from engine.camera import camera_forward,camera_right,camera_up,camera_relative_position
 
 
 class CameraBasisTests(unittest.TestCase):
@@ -19,6 +19,12 @@ class CameraBasisTests(unittest.TestCase):
   self.assertAlmostEqual(forward[0],0,places=7)
   self.assertAlmostEqual(forward[1],.5,places=7)
   self.assertAlmostEqual(forward[2],-(3**.5)/2,places=7)
+
+ def test_held_item_position_translates_exactly_with_player(self):
+  first=camera_relative_position((2,4,6),90,15)
+  delta=(7,-3,5)
+  second=camera_relative_position(tuple((2,4,6)[i]+delta[i] for i in range(3)),90,15)
+  for i in range(3):self.assertAlmostEqual(second[i]-first[i],delta[i],places=7)
 
  def test_camera_basis_is_orthonormal(self):
   for yaw in (0,37,90,180,271):
