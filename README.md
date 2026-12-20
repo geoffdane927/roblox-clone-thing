@@ -3,23 +3,31 @@
 A Python-first, Roblox-Studio-inspired 3D game editor. This is an independent project; it does not load or export Roblox place files.
 
 ## Run
+
 ```bash
 python -m pip install -r requirements.txt
 python main.py
 ```
+
 On Windows, run `run.bat`.
 
 ## Editor features
-- 3D perspective viewport, grid, orbit/pan/zoom, parts, spheres and spawn locations.\n- Recursive duplication of objects and their child scripts.
-- Explorer hierarchy and object-parented Python scripts. A Script's parent is exposed as `Main`.
+
+- 3D perspective viewport with grid, orbit, pan and zoom.
+- Parts, spheres, spawn locations, Explorer hierarchy and object properties.
+- Recursive duplication of objects and child scripts.
+- Parent-object script model: a Script's parent is exposed as `Main`.
 - Properties for transforms, size, color, transparency, anchoring, collision, mass, gravity scale, friction and restitution.
 - Undo/redo and single-file `.rbxpy` project save/load.
-- Script trigger selector: **Start**, **Touched**, **Clicked**, **Update**, or **Manual**.
-- **Test** starts a temporary Play session with a controllable Player character. Use WASD to move and Space to jump. Stop returns to the edit scene and discards Play-session changes.
-- Play physics includes gravity, static/anchored parts, axis-aligned box collisions, floor/side contact, friction, restitution and grounded detection.
+- Explorer context menu for inserting, duplicating and deleting objects.
+- Script triggers: **Start**, **Touched**, **Clicked**, **Update**, **Manual**, and **KeyPressed**.
+- **Test** starts a temporary Play session with a simple assembled character. Use WASD to move and Space to jump. The camera follows the player. Stop restores the edit scene and discards Play-session changes.
+- Approximate physics with gravity, static/anchored parts, axis-aligned box collisions, friction, restitution and grounded detection.
 
 ## Script API
+
 A script is parented to the object it controls:
+
 ```python
 # Select Start to run this callback when Test begins.
 def on_start():
@@ -34,11 +42,29 @@ def on_touch(other):
 def on_click():
     Main.Anchored = not Main.Anchored
 
-# Select Manual and press Run Script while testing.\ndef on_manual():\n    print("Manually fired")\n\n# Select KeyPressed to respond to WASD keys.\ndef on_key(key):\n    print("Key:", key)\n\n# Select Update for a per-frame callback.
+# Select Manual and press Run Script while testing.
+def on_manual():
+    print("Manually fired")
+
+# Select KeyPressed to respond to WASD keys.
+def on_key(key):
+    print("Key:", key)
+
+# Select Update for a per-frame callback.
 def update(dt):
     Main.Rotation = (0, Main.Rotation.y + 90 * dt, 0)
 ```
+
 Available globals include `Main`, `workspace.FindFirstChild(name)`, `Vector3`, `wait(seconds)`, `print(...)`, `math`, and `time`.
 
+## Validation and safety
+
+- Scene loading repairs missing parents and hierarchy cycles, ignores malformed/duplicate object records, and bounds object counts.
+- Project archives are checked for size, entry count, duplicate names, format/version and oversized scripts.
+- Script property writes reject non-finite values and clamp bounded properties.
+- Project saving uses a temporary file and atomic replacement.
+- Python scripts are **not sandboxed**. They can access capabilities beyond the intended game API. Only open and run projects from sources you trust.
+
 ## Current limitations
-This is an actively developed foundation, not feature parity with Roblox Studio. Physics is an axis-aligned rigid-body approximation (not rotation-aware and not a full constraint solver). The Play character is a simple physics-driven block, not a humanoid rig; the viewport camera does not yet follow it. Click triggers currently use double-click on the matching Explorer object. There is no asset marketplace, terrain editor, animation system, audio engine, networking, GUI runtime, or secure script sandbox. **Only run scripts you trust**: Python execution is not a security boundary.
+
+This is an actively developed foundation, not feature parity with Roblox Studio. Physics uses axis-aligned collision boxes and is not rotation-aware; it is not a full rigid-body or constraint solver. Character movement is a basic controller, not a humanoid rig with animation. Click triggers currently use double-click on the matching Explorer object, not 3D viewport picking. The editor still needs viewport selection, transform gizmos, terrain, asset import, animation, audio, GUI runtime, networking and a secure scripting model.
