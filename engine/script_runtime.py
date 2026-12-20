@@ -5,7 +5,9 @@ from .scene import SceneObject
 class Vector3(SimpleNamespace):
  def __init__(self,x=0,y=0,z=0):
   if isinstance(x,(tuple,list,Vector3)) and y==0 and z==0:x,y,z=x
-  super().__init__(x=float(x),y=float(y),z=float(z))
+  values=[float(x),float(y),float(z)]
+  if not all(math.isfinite(v) for v in values):raise ValueError("Vector3 components must be finite")
+  super().__init__(x=values[0],y=values[1],z=values[2])
  def __iter__(self):return iter((self.x,self.y,self.z))
  def __getitem__(self,index):return (self.x,self.y,self.z)[index]
  def __repr__(self):return "Vector3("+str(self.x)+", "+str(self.y)+", "+str(self.z)+")"
@@ -21,8 +23,10 @@ class Vector3(SimpleNamespace):
   if isinstance(value,(int,float)):return Vector3(self.x*value,self.y*value,self.z*value)
   v=self._v(value);return Vector3(self.x*v.x,self.y*v.y,self.z*v.z)
  def __rmul__(self,value):return self*value
+ def __neg__(self):return Vector3(-self.x,-self.y,-self.z)
  def __truediv__(self,value):
   value=float(value)
+  if not math.isfinite(value):raise ValueError("Vector3 divisor must be finite")
   if abs(value)<1e-12:raise ZeroDivisionError("Vector3 division by zero")
   return Vector3(self.x/value,self.y/value,self.z/value)
  @property
@@ -168,8 +172,11 @@ class ScriptRunner:
    values=[float(v) for v in values]
    if not all(math.isfinite(v) for v in values):raise ValueError("Vector values must be finite")
    return values
+  def boolean(value,label):
+   if not isinstance(value,bool):raise ValueError(label+" must be True or False")
+   return value
   def spawn_part(position=(0,5,0),size=(1,1,1),color=(.7,.7,.8),anchored=False,can_collide=True,name="Part"):
-   obj=SceneObject(name=str(name)[:256] or "Part",kind="Part",position=vector3(position),size=vector3(size),color=[min(1.,max(0.,v)) for v in vector3(color)],anchored=bool(anchored),can_collide=bool(can_collide))
+   obj=SceneObject(name=str(name)[:256] or "Part",kind="Part",position=vector3(position),size=vector3(size),color=[min(1.,max(0.,v)) for v in vector3(color)],anchored=boolean(anchored,"Anchored"),can_collide=boolean(can_collide,"CanCollide"))
    self.scene.add(obj);self.changed();self.dispatch("Spawned");return proxy(obj)
   workspace.SpawnPart=spawn_part
   def spawn_sphere(position=(0,5,0),radius=.5,color=(.8,.6,.2),anchored=False):
@@ -197,7 +204,11 @@ class ScriptRunner:
    self.dispatch("Spawned",obj.id);return proxy(obj)
   workspace.SpawnProjectile=spawn_projectile
   workspace.SpawnInDirection=spawn_projectile
-  workspace.GetPartsInRadius=lambda center,radius:[proxy(o) for o in list(self.scene.objects.values()) if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled and sum((o.position[i]-vector3(center)[i])**2 for i in range(3))<=float(radius)**2]
+  def get_parts_in_radius(center,radius):
+   center=vector3(center);radius=float(radius)
+   if not math.isfinite(radius) or radius<0:raise ValueError("Radius must be finite and non-negative")
+   return [proxy(o) for o in list(self.scene.objects.values()) if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled and sum((o.position[i]-center[i])**2 for i in range(3))<=radius*radius]
+  workspace.GetPartsInRadius=get_parts_in_radius
   workspace.Destroy=lambda obj:(self.scene.remove(obj._obj.id if isinstance(obj,ObjectProxy) else str(obj)),self.changed())
   def log(*a):self.output(" ".join(map(str,a)))
   def safe_wait(seconds=.03):
