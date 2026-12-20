@@ -557,8 +557,7 @@ class Editor(QMainWindow):
   if self.playing and event.type()==QEvent.KeyPress and event.key()==Qt.Key_Escape:
    self.viewport.release_mouse_capture();self.statusBar().showMessage("Mouse released — click the viewport to recapture; WASD still moves")
    return True
-  if self.playing and event.type()==QEvent.MouseButtonPress and event.button()==Qt.LeftButton:
-   # First-person viewport clicks are dispatched directly by SceneViewport.
+  # First-person viewport clicks are dispatched directly by SceneViewport.
   if self.playing and event.type() in (QEvent.KeyPress,QEvent.KeyRelease):
    mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT",Qt.Key_Q:"Q"};key=mapping.get(event.key())
    if key:
