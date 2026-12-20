@@ -178,7 +178,7 @@ class SceneViewport(gl.GLViewWidget):
         direction/=max(1e-12,np.linalg.norm(direction))
         origin=np.asarray(self._fp_position,dtype=float)
         nearest=None;nearest_t=float("inf")
-        for obj in list(list(self._scene.objects.values())):
+        for obj in list(self._scene.objects.values()):
             if (obj.kind not in ("Part","Sphere","SpawnLocation") or not obj.enabled
                     or obj.transparency>=1.0 or obj.id in self.first_person_hidden_ids):
                 continue
