@@ -233,4 +233,18 @@ class PhysicsTests(unittest.TestCase):
   dot=sum(axis_a[i]*axis_b[i] for i in range(3))
   self.assertGreater(dot,.999)
 
+
+ def test_motor_joint_is_passive_until_motor_drive_is_enabled(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[2,100,0],anchored=False,gravity_scale=0))
+  motor=SceneObject(kind="Motor",connected_to=body.id,motor_speed=180.,max_torque=1e9)
+  scene.add(motor,anchor.id);PhysicsWorld(scene,gravity=(0,0,0)).step(.1)
+  self.assertEqual(body.rotation,[0.,0.,0.])
+ def test_removed_joint_angle_state_is_pruned(self):
+  scene=Scene();a=scene.add(SceneObject(anchored=True));b=scene.add(SceneObject(anchored=False,gravity_scale=0))
+  joint=scene.add(SceneObject(kind="Hinge",connected_to=b.id),a.id)
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.joint_angles[joint.id]=12.
+  scene.remove(joint.id);world.step(.01)
+  self.assertNotIn(joint.id,world.joint_angles)
+
 if __name__=="__main__":unittest.main()
