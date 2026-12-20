@@ -293,7 +293,13 @@ class ScriptRunner:
    if player:args=(ObjectProxy(player,self.changed,self.scene,self.physics,self.dispatch),)
   for s,env in list(self.scripts.values()):
    if self.scene.objects.get(s.id) is not s or not s.enabled or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:self.scripts.pop(s.id,None);continue
-   if s.run_on!=event or (target_id is not None and s.parent_id!=target_id) or (script_id is not None and s.id!=script_id):continue
+   parent=self.scene.objects.get(s.parent_id)
+   # An equipped item can keep its script's default Start trigger and still
+   # receive on_global_click. This prevents the common "equipped but never fires"
+   # setup mistake while preserving explicit non-Start trigger choices.
+   implicit_item_click=(event=="GlobalClicked" and s.run_on=="Start" and parent is not None
+                        and parent.is_item and callable(env.get("on_global_click")))
+   if (s.run_on!=event and not implicit_item_click) or (target_id is not None and s.parent_id!=target_id) or (script_id is not None and s.id!=script_id):continue
    flag={"Touched":"Touched","Clicked":"Clicked","GlobalClicked":"GlobalClicked","Used":"Used","Damaged":"Damaged","Died":"Died","Spawned":"Spawned","KeyPressed":"KeyPressed","Manual":"Manual"}.get(event)
    if flag:setattr(env["game"],flag,True)
    if event=="KeyPressed" and args:env["game"].Key=str(args[0])
