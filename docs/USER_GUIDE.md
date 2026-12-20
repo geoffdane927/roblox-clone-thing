@@ -85,9 +85,12 @@ Projectiles are physical spheres. When a projectile contacts an NPC, it applies 
 
 ### Slingshot example
 
-Attach a Script to the slingshot and set its trigger to GlobalClicked:
+Attach a Script to the slingshot and set its trigger to GlobalClicked. The setup lines run when the script loads, so the slingshot is automatically marked as an item and equipped as soon as Test starts:
 
 ~~~python
+Main.Item = True
+game.EquipItem(Main)
+
 def on_global_click():
     if game.GlobalClicked:
         workspace.SpawnProjectile(
