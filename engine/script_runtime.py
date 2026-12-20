@@ -7,12 +7,12 @@ class Vector3(SimpleNamespace):
 class ObjectProxy:
  def __init__(self,obj,changed):object.__setattr__(self,"_obj",obj);object.__setattr__(self,"_changed",changed)
  def __getattr__(self,k):
-  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled"}
+  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color","Axis":"axis","AttachmentA":"attachment_a","AttachmentB":"attachment_b"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled","ConnectedTo":"connected_to","Length":"length","Stiffness":"stiffness","Damping":"damping","MotorSpeed":"motor_speed","MaxTorque":"max_torque","LowerLimit":"lower_limit","UpperLimit":"upper_limit","LimitsEnabled":"limits_enabled","MotorEnabled":"motor_enabled"}
   if k in v:return Vector3(*getattr(o,v[k]))
   if k in p:return getattr(o,p[k])
   raise AttributeError(k)
  def __setattr__(self,k,val):
-  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled"}
+  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color","Axis":"axis","AttachmentA":"attachment_a","AttachmentB":"attachment_b"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled","ConnectedTo":"connected_to","Length":"length","Stiffness":"stiffness","Damping":"damping","MotorSpeed":"motor_speed","MaxTorque":"max_torque","LowerLimit":"lower_limit","UpperLimit":"upper_limit","LimitsEnabled":"limits_enabled","MotorEnabled":"motor_enabled"}
   if k in v:
    if isinstance(val,Vector3):val=list(val)
    if not isinstance(val,(tuple,list)) or len(val)!=3:raise ValueError(k+" needs 3 values")
@@ -21,12 +21,15 @@ class ObjectProxy:
    if k=="Size":values=[min(1e7,max(.02,x)) for x in values]
    else:values=[min(1e7,max(-1e7,x)) for x in values]
    if k=="Color":values=[min(1.,max(0.,x)) for x in values]
+   if k=="Axis":
+    length=math.sqrt(sum(x*x for x in values))
+    values=[x/length for x in values] if length>1e-9 else [0.,1.,0.]
    setattr(o,v[k],values)
   elif k in p:
    if k=="Name":
     if not isinstance(val,str) or not val.strip():raise ValueError("Name must be a non-empty string")
     o.name=val.strip()[:256]
-   elif k in ("Anchored","CanCollide","Enabled"):
+   elif k in ("Anchored","CanCollide","Enabled","LimitsEnabled","MotorEnabled"):
     if not isinstance(val,bool):raise ValueError(k+" must be a boolean")
     setattr(o,p[k],val)
    else:
@@ -35,7 +38,18 @@ class ObjectProxy:
     limits={"Mass":(.001,1e9),"GravityScale":(-1000.,1000.),"Transparency":(0.,1.),"Restitution":(0.,1.)}
     if k in limits:number=min(limits[k][1],max(limits[k][0],number))
     elif k=="Friction":number=min(1000.,max(0.,number))
+    elif k=="Length":number=min(1e7,max(0.,number))
+    elif k in ("Stiffness","Damping"):number=min(1e7,max(0.,number))
+    elif k=="MotorSpeed":number=min(3600.,max(-3600.,number))
+    elif k=="MaxTorque":number=min(1e9,max(0.,number))
+    elif k in ("LowerLimit","UpperLimit"):number=min(36000.,max(-36000.,number))
     setattr(o,p[k],number)
+    if k in ("LowerLimit","UpperLimit") and o.lower_limit>o.upper_limit:o.lower_limit,o.upper_limit=o.upper_limit,o.lower_limit
+   elif k=="ConnectedTo":
+    if not isinstance(val,str) or len(val)>128:raise ValueError("ConnectedTo must be an object id")
+    target=self._changed.__self__.objects.get(val) if hasattr(self._changed,"__self__") else None
+    if val and (target is None or target.kind not in ("Part","Sphere","SpawnLocation") or target.id==o.parent_id):raise ValueError("ConnectedTo must identify a different physical part")
+    o.connected_to=val
   else:raise AttributeError("Unknown property "+k)
   self._changed()
 class ScriptRunner:
