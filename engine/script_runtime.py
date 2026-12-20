@@ -1,5 +1,5 @@
 """Object-scoped Python scripts with lifecycle and interaction callbacks. Not a security sandbox."""
-import threading,time,traceback
+import threading,time,traceback,math
 from types import SimpleNamespace
 class Vector3(SimpleNamespace):
  def __init__(self,x=0,y=0,z=0):super().__init__(x=float(x),y=float(y),z=float(z))
@@ -16,8 +16,23 @@ class ObjectProxy:
   if k in v:
    if isinstance(val,Vector3):val=list(val)
    if not isinstance(val,(tuple,list)) or len(val)!=3:raise ValueError(k+" needs 3 values")
-   setattr(o,v[k],[float(x) for x in val])
-  elif k in p:setattr(o,p[k],str(val) if k=="Name" else bool(val) if k in ("Anchored","CanCollide","Enabled") else float(val))
+   values=[float(x) for x in val]
+   if not all(math.isfinite(x) for x in values):raise ValueError(k+" values must be finite")
+   if k=="Size":values=[max(.02,x) for x in values]
+   if k=="Color":values=[min(1.,max(0.,x)) for x in values]
+   setattr(o,v[k],values)
+  elif k in p:
+   if k=="Name":
+    if not isinstance(val,str) or not val.strip():raise ValueError("Name must be a non-empty string")
+    o.name=val[:256]
+   elif k in ("Anchored","CanCollide","Enabled"):setattr(o,p[k],bool(val))
+   else:
+    number=float(val)
+    if not math.isfinite(number):raise ValueError(k+" must be finite")
+    limits={"Mass":(.001,1e9),"GravityScale":(-1000.,1000.),"Transparency":(0.,1.)}
+    if k in limits:number=min(limits[k][1],max(limits[k][0],number))
+    elif k=="Friction":number=max(0.,number)
+    setattr(o,p[k],number)
   else:raise AttributeError("Unknown property "+k)
   self._changed()
 class ScriptRunner:
