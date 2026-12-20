@@ -14,8 +14,8 @@ This is an actively developed Python-first 3D editor. Checked items are implemen
 
 ## Runtime
 - [~] Script triggers: Start, Touched, Clicked, Update, Manual and KeyPressed; more lifecycle events remain
-- [~] Sub-stepped axis-aligned collision, gravity, friction and restitution; no rotated collision or full rigid-body solver
-- [~] Basic assembled player rig, WASD/space controls, SpawnLocation and follow camera; no articulated animation controller
+- [~] Position-Verlet integration, force/impulse accumulation, gravity, substeps, swept AABB contacts, friction and restitution; no rotated collision or full rigid-body solver
+- [~] Basic assembled player rig, WASD/space controls, SpawnLocation, follow camera and Test-mode graphics/load menu; no articulated animation controller
 - [ ] Raycasts, proximity prompts, robust collision signals and trigger volumes
 - [ ] Joints, constraints, audio, animation, particles and UI canvas
 - [ ] Networking, replication, authority model and multiplayer testing
