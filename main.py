@@ -398,7 +398,7 @@ class Editor(QMainWindow):
   dt=min(.05,time.monotonic()-self.last_tick);self.last_tick=time.monotonic();p=self.scene.objects.get(self.player_id)
   if not p:return
   self.camera_yaw=self.viewport.camera_yaw;self.camera_pitch=self.viewport.camera_pitch
-  vel=self.physics.velocity.setdefault(p.id,[0.,0.,0.]);speed=8.
+  vel=self.physics.velocity.setdefault(p.id,[0.,0.,0.]);speed=14. if "SHIFT" in self.keys else 8.
   move_x=("D" in self.keys)-("A" in self.keys);move_z=("S" in self.keys)-("W" in self.keys)
   length=(move_x*move_x+move_z*move_z)**.5
   if length>0:move_x/=length;move_z/=length
@@ -433,7 +433,7 @@ class Editor(QMainWindow):
    self.viewport.release_mouse_capture();self.statusBar().showMessage("Mouse released — click the viewport to recapture; WASD still moves")
    return True
   if self.playing and event.type() in (QEvent.KeyPress,QEvent.KeyRelease):
-   mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"};key=mapping.get(event.key())
+   mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT"};key=mapping.get(event.key())
    if key:
     if event.type()==QEvent.KeyPress:
      if key not in self.keys:
@@ -445,7 +445,7 @@ class Editor(QMainWindow):
   return super().eventFilter(obj,event)
  def keyPressEvent(self,e):
   if self.playing:
-   k=e.key();mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"}
+   k=e.key();mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT"}
    if k in mapping:
     key=mapping[k];self.keys.add(key)
     if key=="SPACE":self.jump_buffer=.12
@@ -453,7 +453,7 @@ class Editor(QMainWindow):
     e.accept();return
   super().keyPressEvent(e)
  def keyReleaseEvent(self,e):
-  mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"}
+  mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT"}
   if e.key() in mapping:self.keys.discard(mapping[e.key()]);e.accept();return
   super().keyReleaseEvent(e)
  def save_project(self):
