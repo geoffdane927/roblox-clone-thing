@@ -45,7 +45,7 @@ class SceneObject:
     lower_limit:float=-90.
     upper_limit:float=90.
     limits_enabled:bool=False
-    motor_enabled:bool=True
+    motor_enabled:bool=False
     def __post_init__(self):
         if not isinstance(self.name,str) or not self.name.strip(): self.name="Object"
         self.name=self.name.strip()[:256]
