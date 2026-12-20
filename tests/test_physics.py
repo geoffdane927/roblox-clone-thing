@@ -1,4 +1,4 @@
-import unittest
+import unittest,math
 from engine.scene import Scene,SceneObject
 from engine.physics import PhysicsWorld
 
@@ -123,5 +123,58 @@ class PhysicsTests(unittest.TestCase):
   world.step(.01);self.assertIn(body.id,world.last_position)
   scene.remove(body.id);world.step(.01)
   self.assertNotIn(body.id,world.last_position)
+
+
+ def test_rope_prevents_stretching_beyond_maximum_length(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[10,100,0],anchored=False,gravity_scale=0))
+  rope=SceneObject(name="Rope",kind="Rope",connected_to=body.id,length=5.)
+  scene.add(rope,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.step(1/60)
+  distance=abs(body.position[0]-anchor.position[0])
+  self.assertLessEqual(distance,5.0001)
+ def test_rope_remains_slack_below_maximum_length(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[3,100,0],anchored=False,gravity_scale=0))
+  scene.add(SceneObject(kind="Rope",connected_to=body.id,length=5.),anchor.id)
+  PhysicsWorld(scene,gravity=(0,0,0)).step(1/60)
+  self.assertAlmostEqual(body.position[0],3.,places=5)
+ def test_spring_is_compliant_and_pulls_toward_rest_length(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[10,100,0],anchored=False,gravity_scale=0))
+  spring=SceneObject(kind="Spring",connected_to=body.id,length=5.,stiffness=100.,damping=0.)
+  scene.add(spring,anchor.id);PhysicsWorld(scene,gravity=(0,0,0)).step(.1)
+  self.assertGreater(body.position[0],5.)
+  self.assertLess(body.position[0],10.)
+ def test_hinge_keeps_attachment_points_together(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[4,100,0],anchored=False,gravity_scale=0))
+  joint=SceneObject(kind="Hinge",connected_to=body.id,attachment_a=[1,0,0],attachment_b=[-1,0,0])
+  scene.add(joint,anchor.id);PhysicsWorld(scene,gravity=(0,0,0)).step(1/60)
+  pa=PhysicsWorld._anchor(anchor,joint.attachment_a);pb=PhysicsWorld._anchor(body,joint.attachment_b)
+  self.assertLess(math.dist(pa,pb),1e-4)
+ def test_motor_drives_attached_body_rotation(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[2,100,0],anchored=False,gravity_scale=0))
+  motor=SceneObject(kind="Motor",connected_to=body.id,motor_speed=90.,max_torque=1e9,axis=[0,1,0])
+  scene.add(motor,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.step(.1)
+  self.assertGreater(body.rotation[1],0.)
+ def test_disabled_joint_does_not_move_connected_bodies(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[10,100,0],anchored=False,gravity_scale=0))
+  scene.add(SceneObject(kind="Rope",connected_to=body.id,length=2.,enabled=False),anchor.id)
+  PhysicsWorld(scene,gravity=(0,0,0)).step(.1)
+  self.assertAlmostEqual(body.position[0],10.,places=5)
+ def test_joint_endpoint_deletion_removes_constraint(self):
+  scene=Scene();a=scene.add(SceneObject());b=scene.add(SceneObject())
+  joint=scene.add(SceneObject(kind="Spring",connected_to=b.id),a.id)
+  scene.remove(b.id)
+  self.assertNotIn(joint.id,scene.objects)
+ def test_joint_solver_ignores_missing_or_disabled_endpoints(self):
+  scene=Scene();a=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  b=scene.add(SceneObject(position=[10,100,0],anchored=False,gravity_scale=0))
+  joint=scene.add(SceneObject(kind="Rope",connected_to=b.id,length=1.),a.id)
+  b.enabled=False
+  PhysicsWorld(scene,gravity=(0,0,0)).step(.1)
+  self.assertAlmostEqual(b.position[0],10.,places=5)
 
 if __name__=="__main__":unittest.main()
