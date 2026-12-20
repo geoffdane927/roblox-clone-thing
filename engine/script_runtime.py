@@ -59,9 +59,13 @@ class ScriptRunner:
     env=self._env(s,run_event)
     if env is None:continue
     exec(compile(s.script,s.name+".py","exec"),env,env);run_scripts[s.id]=(s,env)
-    if s.run_on=="Start" and callable(env.get("on_start")):env["on_start"]()
    except Exception:self.output(traceback.format_exc());run_scripts.pop(s.id,None)
   def loop():
+   for s,env in list(run_scripts.values()):
+    if run_event.is_set():return
+    if s.run_on=="Start" and callable(env.get("on_start")):
+     try:env["on_start"]()
+     except Exception:self.output(traceback.format_exc());run_scripts.pop(s.id,None)
    prev=time.monotonic()
    while not run_event.wait(.016):
     now=time.monotonic();dt=min(.1,now-prev);prev=now
