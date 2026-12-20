@@ -113,12 +113,12 @@ def sweep_obb(a, b, displacement):
             if abs(distance) > radius:
                 return None
             continue
-        t0 = (-radius - distance) / speed
-        t1 = (radius - distance) / speed
+        t0 = (distance - radius) / speed
+        t1 = (distance + radius) / speed
         axis_entry, axis_exit = min(t0, t1), max(t0, t1)
         if axis_entry > entry or (hit_normal is None and axis_entry >= -_EPS):
             entry = max(entry, axis_entry)
-            signed = distance + speed * entry
+            signed = distance - speed * entry
             hit_normal = axis if signed >= 0 else [-v for v in axis]
         exit_time = min(exit_time, axis_exit)
         if entry - exit_time > 1e-9:
