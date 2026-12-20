@@ -120,7 +120,7 @@ class Scene:
     def descendants(self,oid):
         if not isinstance(oid,str) or oid not in self.objects:return []
         by_parent={}
-        for child in self.objects.values():
+        for child in list(self.objects.values()):
             by_parent.setdefault(child.parent_id,[]).append(child.id)
         result=[];seen={oid};stack=[oid]
         while stack:
@@ -154,7 +154,7 @@ class Scene:
             except (TypeError,ValueError,OverflowError): continue
         # Restore a single canonical workspace root.
         scene.objects[scene.root_id]=SceneObject(name="Workspace",kind="Workspace",id=scene.root_id)
-        for obj in scene.objects.values():
+        for obj in list(scene.objects.values()):
             if obj.id!=scene.root_id and (obj.parent_id not in scene.objects or obj.parent_id==obj.id):obj.parent_id=scene.root_id
         # Break parent cycles in linear time, including hostile deep chains.
         state={scene.root_id:2}
