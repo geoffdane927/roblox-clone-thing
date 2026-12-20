@@ -38,7 +38,7 @@ class ObjectProxy:
   self._changed()
 class ScriptRunner:
  def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={}
- def _env(self,s):
+ def _env(self,s,stop_event):
   parent=self.scene.objects.get(s.parent_id)
   if not parent or not parent.enabled:return None
   workspace=SimpleNamespace()
@@ -48,28 +48,28 @@ class ScriptRunner:
    try:seconds=float(seconds)
    except (TypeError,ValueError,OverflowError):raise ValueError("wait() needs a finite number")
    if not math.isfinite(seconds):raise ValueError("wait() needs a finite number")
-   return self.stop_event.wait(max(0.,min(seconds,10.)))
+   return stop_event.wait(max(0.,min(seconds,10.)))
   return {"Main":ObjectProxy(parent,self.changed),"workspace":workspace,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"time":time,
    "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate}}
  def run(self):
-  self.stop();self.stop_event.clear();self.scripts={}
+  self.stop();run_event=threading.Event();self.stop_event=run_event;run_scripts={};self.scripts=run_scripts
   for s in list(self.scene.objects.values()):
    if s.kind!="Script" or not s.enabled:continue
    try:
-    env=self._env(s)
+    env=self._env(s,run_event)
     if env is None:continue
-    exec(compile(s.script,s.name+".py","exec"),env,env);self.scripts[s.id]=(s,env)
+    exec(compile(s.script,s.name+".py","exec"),env,env);run_scripts[s.id]=(s,env)
     if s.run_on=="Start" and callable(env.get("on_start")):env["on_start"]()
-   except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
+   except Exception:self.output(traceback.format_exc());run_scripts.pop(s.id,None)
   def loop():
    prev=time.monotonic()
-   while not self.stop_event.wait(.016):
+   while not run_event.wait(.016):
     now=time.monotonic();dt=min(.1,now-prev);prev=now
     for s,env in list(self.scripts.values()):
-     if self.scene.objects.get(s.id) is not s or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:self.scripts.pop(s.id,None);continue
+     if self.scene.objects.get(s.id) is not s or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:run_scripts.pop(s.id,None);continue
      if s.run_on=="Update" and callable(env.get("update")):
       try:env["update"](dt)
-      except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
+      except Exception:self.output(traceback.format_exc());run_scripts.pop(s.id,None)
   self.thread=threading.Thread(target=loop,daemon=True);self.thread.start()
  def dispatch(self,event,target_id=None,*args,script_id=None):
   names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key","Manual":"on_manual"}
