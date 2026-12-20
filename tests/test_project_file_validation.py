@@ -19,6 +19,14 @@ class ProjectFileValidationTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"new.rbxpy";self.make_zip(p,{"format":FORMAT,"version":999,"scene":{}})
    with self.assertRaises(ValueError):load_project(p)
+ def test_non_integer_version_is_rejected(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d)/"bad-version.rbxpy";self.make_zip(p,{"format":FORMAT,"version":"1","scene":{}})
+   with self.assertRaises(ValueError):load_project(p)
+ def test_boolean_version_is_rejected(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d)/"bad-version.rbxpy";self.make_zip(p,{"format":FORMAT,"version":True,"scene":{}})
+   with self.assertRaises(ValueError):load_project(p)
  def test_invalid_json_is_rejected(self):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"broken.rbxpy"
