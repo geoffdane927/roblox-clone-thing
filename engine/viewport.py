@@ -176,7 +176,8 @@ class SceneViewport(gl.GLViewWidget):
         origin=np.asarray(self._fp_position,dtype=float)
         nearest=None;nearest_t=float("inf")
         for obj in self._scene.objects.values():
-            if obj.kind not in ("Part","Sphere","SpawnLocation") or not obj.enabled or obj.transparency>=1.0:
+            if (obj.kind not in ("Part","Sphere","SpawnLocation") or not obj.enabled
+                    or obj.transparency>=1.0 or obj.id in self.first_person_hidden_ids):
                 continue
             local_origin=self._inverse_rotate(obj.rotation,origin-np.asarray(obj.position,dtype=float))
             local_direction=self._inverse_rotate(obj.rotation,direction)
