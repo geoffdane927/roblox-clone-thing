@@ -35,6 +35,10 @@ class SceneValidationTests(unittest.TestCase):
  def test_invalid_object_id_is_skipped(self):
   s=Scene.from_dict({"objects":[{"id":["bad"],"kind":"Part"},{"id":"good","kind":"Part"}]})
   self.assertIn("good",s.objects);self.assertEqual(len(s.objects),2)
+ def test_invalid_delete_identifiers_are_ignored(self):
+  s=Scene();part=s.add(SceneObject(name="Safe"))
+  s.remove(["not","an","id"])
+  self.assertIn(part.id,s.objects)
  def test_deep_parent_chain_deserializes_and_deletes(self):
   rows=[];parent="workspace"
   for i in range(5000):
