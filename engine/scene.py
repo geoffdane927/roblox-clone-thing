@@ -1,97 +1,49 @@
 """Scene graph and serializable object model."""
-from __future__ import annotations
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass,field,asdict
 from uuid import uuid4
-from typing import Any
-
-def uid() -> str:
-    return uuid4().hex
-
+def uid():return uuid4().hex
 @dataclass
 class SceneObject:
-    name: str = "Part"
-    kind: str = "Part"
-    id: str = field(default_factory=uid)
-    parent_id: str | None = None
-    position: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
-    rotation: list[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
-    size: list[float] = field(default_factory=lambda: [2.0, 2.0, 2.0])
-    color: list[float] = field(default_factory=lambda: [0.55, 0.68, 0.85])
-    anchored: bool = True
-    can_collide: bool = True
-    mass: float = 1.0
-    gravity_scale: float = 1.0
-    friction: float = 0.5
-    restitution: float = 0.0
-    transparency: float = 0.0
-    script: str = ""
-    enabled: bool = True
-
-    def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, data: dict[str, Any]) -> "SceneObject":
-        allowed = cls.__dataclass_fields__.keys()
-        values = {k: v for k, v in data.items() if k in allowed}
-        obj = cls(**values)
-        for key, length in (("position",3),("rotation",3),("size",3),("color",3)):
-            value = getattr(obj, key)
-            if not isinstance(value, (list, tuple)) or len(value) != length:
-                setattr(obj, key, [0.0]*length if key != "size" else [2.0]*length)
-            else:
-                setattr(obj, key, [float(x) for x in value])
-        obj.mass = max(0.001, float(obj.mass))
-        obj.gravity_scale = float(obj.gravity_scale)
-        obj.friction = max(0.0, float(obj.friction))
-        obj.restitution = min(1.0, max(0.0, float(obj.restitution)))
-        obj.transparency = min(1.0, max(0.0, float(obj.transparency)))
-        return obj
-
+ name:str="Part";kind:str="Part";id:str=field(default_factory=uid);parent_id:str|None=None
+ position:list[float]=field(default_factory=lambda:[0.,0.,0.]);rotation:list[float]=field(default_factory=lambda:[0.,0.,0.]);size:list[float]=field(default_factory=lambda:[2.,2.,2.]);color:list[float]=field(default_factory=lambda:[.55,.68,.85])
+ anchored:bool=True;can_collide:bool=True;mass:float=1.;gravity_scale:float=1.;friction:float=.5;restitution:float=0.;transparency:float=0.;script:str="";enabled:bool=True;run_on:str="Start"
+ def to_dict(self):return asdict(self)
+ @classmethod
+ def from_dict(cls,d):
+  o=cls(**{k:v for k,v in d.items() if k in cls.__dataclass_fields__})
+  for k in ("position","rotation","size","color"):
+   v=getattr(o,k)
+   if not isinstance(v,(list,tuple)) or len(v)!=3:v=[2.,2.,2.] if k=="size" else [0.,0.,0.]
+   setattr(o,k,[float(x) for x in v])
+  o.mass=max(.001,float(o.mass));o.gravity_scale=float(o.gravity_scale);o.friction=max(0.,float(o.friction));o.restitution=min(1.,max(0.,float(o.restitution)));o.transparency=min(1.,max(0.,float(o.transparency)))
+  if o.run_on not in ("Start","Touched","Clicked","Update","Manual"):o.run_on="Start"
+  return o
 class Scene:
-    def __init__(self):
-        self.objects: dict[str, SceneObject] = {}
-        self.root_id = "workspace"
-        self.objects[self.root_id] = SceneObject(name="Workspace", kind="Workspace", id=self.root_id)
-
-    def add(self, obj: SceneObject, parent_id: str | None = None):
-        parent_id = parent_id or self.root_id
-        if parent_id not in self.objects: parent_id = self.root_id
-        if obj.id in self.objects: obj.id = uid()
-        obj.parent_id = parent_id
-        self.objects[obj.id] = obj
-        return obj
-
-    def children(self, parent_id: str) -> list[SceneObject]:
-        return [o for o in self.objects.values() if o.parent_id == parent_id]
-
-    def descendants(self, object_id: str) -> list[str]:
-        out = []
-        for child in self.children(object_id):
-            out.append(child.id); out.extend(self.descendants(child.id))
-        return out
-
-    def remove(self, object_id: str):
-        if object_id == self.root_id or object_id not in self.objects: return
-        for key in self.descendants(object_id): self.objects.pop(key, None)
-        self.objects.pop(object_id, None)
-
-    def to_dict(self):
-        return {"format": "pystudio-scene", "version": 1,
-                "objects": [o.to_dict() for o in self.objects.values()]}
-
-    @classmethod
-    def from_dict(cls, data):
-        scene = cls()
-        scene.objects = {}
-        for raw in data.get("objects", []):
-            try:
-                obj = SceneObject.from_dict(raw)
-                if obj.id not in scene.objects: scene.objects[obj.id] = obj
-            except (TypeError, ValueError): continue
-        if scene.root_id not in scene.objects:
-            scene.objects[scene.root_id] = SceneObject(name="Workspace", kind="Workspace", id=scene.root_id)
-        for obj in scene.objects.values():
-            if obj.id != scene.root_id and obj.parent_id not in scene.objects:
-                obj.parent_id = scene.root_id
-        return scene
+ def __init__(self):self.root_id="workspace";self.objects={self.root_id:SceneObject(name="Workspace",kind="Workspace",id=self.root_id)}
+ def add(self,o,parent_id=None):
+  parent_id=parent_id or self.root_id
+  if parent_id not in self.objects:parent_id=self.root_id
+  if o.id in self.objects:o.id=uid()
+  o.parent_id=parent_id;self.objects[o.id]=o;return o
+ def children(self,p):return [o for o in self.objects.values() if o.parent_id==p]
+ def descendants(self,oid):
+  r=[]
+  for c in self.children(oid):r.append(c.id);r.extend(self.descendants(c.id))
+  return r
+ def remove(self,oid):
+  if oid!=self.root_id and oid in self.objects:
+   for k in self.descendants(oid):self.objects.pop(k,None)
+   self.objects.pop(oid,None)
+ def to_dict(self):return {"format":"pystudio-scene","version":2,"objects":[o.to_dict() for o in self.objects.values()]}
+ @classmethod
+ def from_dict(cls,d):
+  s=cls();s.objects={}
+  for raw in d.get("objects",[]):
+   try:
+    o=SceneObject.from_dict(raw)
+    if o.id not in s.objects:s.objects[o.id]=o
+   except (TypeError,ValueError):pass
+  if s.root_id not in s.objects:s.objects[s.root_id]=SceneObject(name="Workspace",kind="Workspace",id=s.root_id)
+  for o in s.objects.values():
+   if o.id!=s.root_id and o.parent_id not in s.objects:o.parent_id=s.root_id
+  return s
