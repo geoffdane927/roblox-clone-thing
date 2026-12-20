@@ -28,6 +28,8 @@ class PhysicsWorld:
         self.last_position = {}
         self._reported_velocity = {}
         self.forces = {}
+        self.angular_velocity = {}
+        self.joint_angles = {}
 
     def set_velocity(self, oid, value):
         if not isinstance(oid, str) or not oid:
@@ -45,6 +47,24 @@ class PhysicsWorld:
         if obj is not None and oid in self.previous_position:
             dt = self.previous_dt.get(oid, 1.0 / 60.0)
             self.previous_position[oid] = [obj.position[i] - v[i] * dt for i in range(3)]
+
+    def set_angular_velocity(self, oid, value):
+        if not isinstance(oid,str) or oid not in self.scene.objects:
+            raise ValueError("Unknown body id")
+        try:values=[float(x) for x in value]
+        except (TypeError,ValueError,OverflowError) as exc:raise ValueError("Angular velocity must be three finite values") from exc
+        if len(values)!=3 or not all(math.isfinite(x) for x in values):raise ValueError("Angular velocity must be three finite values")
+        self.angular_velocity[oid]=[max(-100.,min(100.,x)) for x in values]
+
+    def apply_torque(self, oid, torque):
+        obj=self.scene.objects.get(oid) if isinstance(oid,str) else None
+        if obj is None or obj.anchored:return
+        try:values=[float(x) for x in torque]
+        except (TypeError,ValueError,OverflowError) as exc:raise ValueError("Torque must be three finite values") from exc
+        if len(values)!=3 or not all(math.isfinite(x) for x in values):raise ValueError("Torque must be three finite values")
+        inertia=[max(.001,obj.mass*(obj.size[(i+1)%3]**2+obj.size[(i+2)%3]**2)/12.) for i in range(3)]
+        current=self.angular_velocity.setdefault(oid,[0.,0.,0.])
+        for i in range(3):current[i]=max(-100.,min(100.,current[i]+values[i]/inertia[i]/60.))
 
     def apply_force(self, oid, force):
         """Accumulate a force for the next step; acceleration is force / mass."""
@@ -130,13 +150,139 @@ class PhysicsWorld:
                 supported = True
         return supported
 
+    @staticmethod
+    def _rotate_offset(rotation, offset):
+        x,y,z=[math.radians(v) for v in rotation]
+        cx,sx=math.cos(x),math.sin(x);cy,sy=math.cos(y),math.sin(y);cz,sz=math.cos(z),math.sin(z)
+        # Euler X then Y then Z, matching the viewport transform order.
+        v=[float(offset[0]),float(offset[1]),float(offset[2])]
+        v=[v[0],cx*v[1]-sx*v[2],sx*v[1]+cx*v[2]]
+        v=[cy*v[0]+sy*v[2],v[1],-sy*v[0]+cy*v[2]]
+        return [cz*v[0]-sz*v[1],sz*v[0]+cz*v[1],v[2]]
+
+    def _anchor(self,obj,local):
+        rotated=self._rotate_offset(obj.rotation,local)
+        return [obj.position[i]+rotated[i] for i in range(3)]
+
+    @staticmethod
+    def _inverse_mass(obj):
+        return 0.0 if obj is None or obj.anchored or not obj.enabled else 1.0/max(.001,float(obj.mass))
+
+    def _solve_motor(self,joint,a,b,dt):
+        if not joint.motor_enabled or joint.kind not in ("Motor","Hinge"):return
+        axis=self._rotate_offset(a.rotation,joint.axis)
+        length=math.sqrt(sum(x*x for x in axis))
+        if length<1e-9:return
+        axis=[x/length for x in axis]
+        target=math.radians(joint.motor_speed)
+        driven=b if self._inverse_mass(b)>0 else a
+        sign=1. if driven is b else -1.
+        if self._inverse_mass(driven)<=0:return
+        inertia=max(.001,driven.mass*(driven.size[0]**2+driven.size[1]**2)/12.)
+        omega=self.angular_velocity.setdefault(driven.id,[0.,0.,0.])
+        projection=sum(omega[i]*axis[i] for i in range(3))*sign
+        delta=max(-joint.max_torque/inertia*dt,min(joint.max_torque/inertia*dt,target-projection))
+        for i in range(3):omega[i]+=axis[i]*delta*sign
+        for i in range(3):
+            driven.rotation[i]=(driven.rotation[i]+math.degrees(omega[i]*dt))%360.
+        angle=self.joint_angles.get(joint.id,0.)+math.degrees((projection+delta)*dt)
+        self.joint_angles[joint.id]=angle
+        if joint.limits_enabled:
+            clamped=max(joint.lower_limit,min(joint.upper_limit,angle))
+            if clamped!=angle:
+                correction=math.radians(clamped-angle)
+                for i in range(3):driven.rotation[i]=(driven.rotation[i]+math.degrees(axis[i]*correction*sign))%360.
+                for i in range(3):omega[i]-=axis[i]*delta*sign
+
+    def solve_constraints(self,dt,iterations=8):
+        """Solve scene joints with iterative inverse-mass position projection."""
+        joints=[o for o in self.scene.objects.values() if o.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring") and o.enabled]
+        for joint in joints:
+            a=self.scene.objects.get(joint.parent_id);b=self.scene.objects.get(joint.connected_to)
+            if a is None or b is None or a is b or not a.enabled or not b.enabled:continue
+            self._solve_motor(joint,a,b,dt)
+        for _ in range(max(1,min(32,int(iterations)))):
+            for joint in joints:
+                a=self.scene.objects.get(joint.parent_id);b=self.scene.objects.get(joint.connected_to)
+                if a is None or b is None or a is b or not a.enabled or not b.enabled:continue
+                pa=self._anchor(a,joint.attachment_a);pb=self._anchor(b,joint.attachment_b)
+                delta=[pb[i]-pa[i] for i in range(3)]
+                distance=math.sqrt(sum(x*x for x in delta))
+                if distance<1e-9:continue
+                wa=self._inverse_mass(a);wb=self._inverse_mass(b);total=wa+wb
+                if total<=0:continue
+                if joint.kind=="Rope":
+                    error=max(0.,distance-joint.length)
+                    if error<=0:continue
+                    correction=error
+                elif joint.kind=="Spring":
+                    error=distance-joint.length
+                    if abs(error)<1e-7:continue
+                    alpha=1.0/(max(0.0,joint.stiffness)*dt*dt+1e-9)
+                    correction=error/(1.0+alpha*total)
+                    # Damping removes velocity along the spring direction.
+                    va=self.velocity.setdefault(a.id,[0.,0.,0.]);vb=self.velocity.setdefault(b.id,[0.,0.,0.])
+                    relative=sum((vb[i]-va[i])*delta[i]/distance for i in range(3))
+                    damp=max(0.,min(1.,joint.damping*dt/(1.+joint.damping*dt)))
+                    impulse=relative*damp/total
+                    for i in range(3):
+                        va[i]+=delta[i]/distance*impulse*wa
+                        vb[i]-=delta[i]/distance*impulse*wb
+                elif joint.kind in ("Hinge","Motor","BallSocket","Weld"):
+                    correction=distance
+                else:continue
+                for i in range(3):
+                    shift=delta[i]/distance*correction
+                    if wa:a.position[i]+=shift*wa/total
+                    if wb:b.position[i]-=shift*wb/total
+        # Keep Verlet history consistent with positional corrections.
+        for obj in self.scene.objects.values():
+            if self._inverse_mass(obj)<=0:continue
+            oid=obj.id;dt0=max(dt,1e-9)
+            previous=self.previous_position.get(oid)
+            if previous is not None:
+                self.velocity[oid]=[(obj.position[i]-previous[i])/dt0 for i in range(3)]
+                self._reported_velocity[oid]=self.velocity[oid][:]
+                self.previous_position[oid]=[obj.position[i]-self.velocity[oid][i]*dt0 for i in range(3)]
+                self.last_position[oid]=obj.position[:]
+
+    def _solve_dynamic_contacts(self,bodies,dt,iterations=4):
+        dynamic=[o for o in bodies if not o.anchored and o.can_collide]
+        for _ in range(iterations):
+            for index,a in enumerate(dynamic):
+                for b in dynamic[index+1:]:
+                    ah=self.half(a);bh=self.half(b)
+                    overlap=[ah[i]+bh[i]-abs(a.position[i]-b.position[i]) for i in range(3)]
+                    if min(overlap)<=0:continue
+                    axis=min(range(3),key=lambda i:overlap[i]);direction=1. if a.position[axis]>=b.position[axis] else -1.
+                    wa=self._inverse_mass(a);wb=self._inverse_mass(b);total=wa+wb
+                    if total<=0:continue
+                    correction=max(0.,overlap[axis]-1e-6)
+                    a.position[axis]+=direction*correction*wa/total
+                    b.position[axis]-=direction*correction*wb/total
+                    va=self.velocity.setdefault(a.id,[0.,0.,0.]);vb=self.velocity.setdefault(b.id,[0.,0.,0.])
+                    relative=(va[axis]-vb[axis])*direction
+                    if relative<0:
+                        restitution=min(a.restitution,b.restitution)
+                        impulse=-(1.+restitution)*relative/total
+                        va[axis]+=impulse*wa*direction;vb[axis]-=impulse*wb*direction
+            for obj in dynamic:
+                oid=obj.id;v=self.velocity.get(oid)
+                if v is not None:
+                    self.previous_position[oid]=[obj.position[i]-v[i]*dt for i in range(3)]
+                    self._reported_velocity[oid]=v[:];self.last_position[oid]=obj.position[:]
+
     def _prune_inactive(self, active_ids):
         for mapping in (self.velocity, self.previous_position, self.previous_dt,
-                        self.last_position, self._reported_velocity, self.forces):
+                        self.last_position, self._reported_velocity, self.forces,
+                        self.angular_velocity):
             for oid in list(mapping):
                 if oid not in active_ids:
                     mapping.pop(oid, None)
         self.grounded.intersection_update(active_ids)
+        valid_constraints={o.id for o in self.scene.objects.values() if o.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring")}
+        for key in list(self.joint_angles):
+            if key not in valid_constraints:self.joint_angles.pop(key,None)
 
     def step(self, dt):
         try:
@@ -218,5 +364,7 @@ class PhysicsWorld:
                 self.last_position[oid] = obj.position[:]
                 self.velocity[oid] = [max(-self.MAX_SPEED, min(self.MAX_SPEED, x)) for x in v1]
                 self._reported_velocity[oid] = self.velocity[oid][:]
+            self.solve_constraints(sub)
+            self._solve_dynamic_contacts(bodies,sub)
         # Forces are one-step accumulators, not permanent accelerations.
         self.forces.clear()
