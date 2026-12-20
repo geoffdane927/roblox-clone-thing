@@ -5,7 +5,7 @@ class Vector3(SimpleNamespace):
  def __init__(self,x=0,y=0,z=0):super().__init__(x=float(x),y=float(y),z=float(z))
  def __iter__(self):return iter((self.x,self.y,self.z))
 class ObjectProxy:
- def __init__(self,obj,changed):object.__setattr__(self,"_obj",obj);object.__setattr__(self,"_changed",changed)
+ def __init__(self,obj,changed,scene=None):object.__setattr__(self,"_obj",obj);object.__setattr__(self,"_changed",changed);object.__setattr__(self,"_scene",scene)
  def __getattr__(self,k):
   o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color","Axis":"axis","AttachmentA":"attachment_a","AttachmentB":"attachment_b"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled","ConnectedTo":"connected_to","Length":"length","Stiffness":"stiffness","Damping":"damping","MotorSpeed":"motor_speed","MaxTorque":"max_torque","LowerLimit":"lower_limit","UpperLimit":"upper_limit","LimitsEnabled":"limits_enabled","MotorEnabled":"motor_enabled"}
   if k in v:return Vector3(*getattr(o,v[k]))
@@ -28,6 +28,10 @@ class ObjectProxy:
   elif k=="ConnectedTo":
    if not isinstance(val,str) or len(val)>128:raise ValueError("ConnectedTo must be an object id")
    if val and val==o.parent_id:raise ValueError("ConnectedTo cannot reference the constraint's own parent")
+   scene=self._scene
+   if val and scene is not None:
+    target=scene.objects.get(val)
+    if target is None or target.kind not in ("Part","Sphere","SpawnLocation"):raise ValueError("ConnectedTo must identify an existing physical part")
    o.connected_to=val
   elif k in p:
    if k=="Name":
@@ -57,14 +61,14 @@ class ScriptRunner:
   parent=self.scene.objects.get(s.parent_id)
   if not parent or not parent.enabled:return None
   workspace=SimpleNamespace()
-  workspace.FindFirstChild=lambda n:next((ObjectProxy(o,self.changed) for o in self.scene.objects.values() if o.name==n),None)
+  workspace.FindFirstChild=lambda n:next((ObjectProxy(o,self.changed,self.scene) for o in self.scene.objects.values() if o.name==n),None)
   def log(*a):self.output(" ".join(map(str,a)))
   def safe_wait(seconds=.03):
    try:seconds=float(seconds)
    except (TypeError,ValueError,OverflowError):raise ValueError("wait() needs a finite number")
    if not math.isfinite(seconds):raise ValueError("wait() needs a finite number")
    return stop_event.wait(max(0.,min(seconds,10.)))
-  return {"Main":ObjectProxy(parent,self.changed),"workspace":workspace,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"time":time,
+  return {"Main":ObjectProxy(parent,self.changed,self.scene),"workspace":workspace,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"time":time,
    "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate,"dict":dict,"set":set,"sum":sum,"zip":zip,"sorted":sorted,"any":any,"all":all,"isinstance":isinstance,"Exception":Exception,"RuntimeError":RuntimeError,"ValueError":ValueError,"TypeError":TypeError,"KeyError":KeyError,"IndexError":IndexError,"ZeroDivisionError":ZeroDivisionError,"NameError":NameError,"AttributeError":AttributeError}}
  def run(self):
   self.stop();run_event=threading.Event();self.stop_event=run_event;run_scripts={};self.scripts=run_scripts
@@ -96,7 +100,7 @@ class ScriptRunner:
   names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key","Manual":"on_manual"}
   if event=="Touched" and not args:
    player=next((o for o in self.scene.objects.values() if o.name=="Player" and o.kind!="Script"),None)
-   if player:args=(ObjectProxy(player,self.changed),)
+   if player:args=(ObjectProxy(player,self.changed,self.scene),)
   for s,env in list(self.scripts.values()):
    if self.scene.objects.get(s.id) is not s or not s.enabled or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:self.scripts.pop(s.id,None);continue
    if s.run_on!=event or (target_id is not None and s.parent_id!=target_id) or (script_id is not None and s.id!=script_id):continue
