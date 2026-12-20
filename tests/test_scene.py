@@ -34,5 +34,22 @@ class SceneTests(unittest.TestCase):
         scene = Scene.from_dict(data)
         self.assertEqual(scene.objects["x"].parent_id, scene.root_id)
 
+
+    def test_joints_and_springs_survive_project_round_trip(self):
+        scene=Scene()
+        a=scene.add(SceneObject(name="Anchor",position=[0,5,0],anchored=True))
+        b=scene.add(SceneObject(name="Door",position=[3,5,0],anchored=False))
+        hinge=scene.add(SceneObject(name="DoorHinge",kind="Hinge",connected_to=b.id,axis=[0,1,0],limits_enabled=True,lower_limit=-45,upper_limit=45),a.id)
+        spring=scene.add(SceneObject(name="Suspension",kind="Spring",connected_to=a.id,length=3.5,stiffness=250,damping=12),b.id)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"constraints.rbxpy"
+            save_project(path,scene)
+            loaded=load_project(path)
+        self.assertEqual(loaded.objects[hinge.id].connected_to,b.id)
+        self.assertEqual(loaded.objects[hinge.id].upper_limit,45.)
+        self.assertEqual(loaded.objects[spring.id].kind,"Spring")
+        self.assertEqual(loaded.objects[spring.id].length,3.5)
+        self.assertEqual(loaded.objects[spring.id].stiffness,250.)
+
 if __name__ == "__main__":
     unittest.main()
