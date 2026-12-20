@@ -515,8 +515,8 @@ class Editor(QMainWindow):
    if len(ids)==2:
     a=self.scene.objects.get(ids[0]);b=self.scene.objects.get(ids[1])
     if a is not None and b is not None:
-     self.runner.dispatch("Touched",a.id,ObjectProxy(b,self.scene_changed.emit,self.scene))
-     self.runner.dispatch("Touched",b.id,ObjectProxy(a,self.scene_changed.emit,self.scene))
+     self.runner.dispatch("Touched",a.id,ObjectProxy(b,self.scene_changed.emit,self.scene,self.physics,self.runner.dispatch))
+     self.runner.dispatch("Touched",b.id,ObjectProxy(a,self.scene_changed.emit,self.scene,self.physics,self.runner.dispatch))
   self.touching_pairs=current_contacts
   for oid,o in list(self.scene.objects.items()):
    if o.kind not in ("Part","Sphere","SpawnLocation"):continue
