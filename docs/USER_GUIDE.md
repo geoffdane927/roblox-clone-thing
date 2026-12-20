@@ -83,9 +83,27 @@ def on_died(source):
 
 Projectiles are physical spheres. When a projectile contacts an NPC, it applies its damage once and is removed. NPCs expose Health, MaxHealth, TakeDamage(amount), Heal(amount), and IsNPC. Physics helpers include ApplyForce, ApplyImpulse, SetVelocity, and the read-only Velocity vector. workspace also provides SpawnSphere, SpawnPart, FindFirstChild, FindAll, GetChildren, GetPartsInRadius, and Destroy.
 
+### Slingshot example
+
+Attach a Script to the slingshot and set its trigger to GlobalClicked:
+
+~~~python
+def on_global_click():
+    if game.GlobalClicked:
+        workspace.SpawnProjectile(
+            game.CameraPosition,
+            game.CameraDirection,
+            speed=55,
+            damage=30,
+            size=0.2,
+        )
+~~~
+
+The projectile is spawned just ahead of the player and ignores collision with its owner, so it will not immediately hit the player's invisible collision body.
+
 ### Tycoon economy pattern
 
-Use one shared balance across scripts. A dropper can create parts, conveyors can change their velocity, and a purchase pad can check SpendMoney before applying an upgrade:
+Use one shared balance across scripts. A dropper can create parts, conveyors can change their velocity, and a collector can convert parts into cash. A purchase pad can check SpendMoney before applying an upgrade:
 
 ~~~python
 def on_touch(other):
@@ -95,6 +113,44 @@ def on_touch(other):
 ~~~
 
 game.AddMoney(amount) credits cash; game.SpendMoney(cost) returns True only when the purchase succeeds. Runtime-created objects and money changes are temporary and are discarded when Test stops.
+
+A minimal dropper script (trigger: Start):
+
+~~~python
+def on_start():
+    while True:
+        workspace.SpawnPart(
+            (Main.Position.x, Main.Position.y - 1, Main.Position.z),
+            size=(0.8, 0.8, 0.8),
+        )
+        wait(1.5)
+~~~
+
+A conveyor script (trigger: Touched):
+
+~~~python
+def on_touch(other):
+    if other.Name == "Part":
+        other.SetVelocity((0, 0, -10))
+~~~
+
+A collector script (trigger: Touched):
+
+~~~python
+def on_touch(other):
+    if other.Name == "Part":
+        game.AddMoney(10)
+        other.Destroy()
+~~~
+
+A purchase pad script (trigger: Touched):
+
+~~~python
+def on_touch(other):
+    if other.Name == "Player" and game.SpendMoney(100):
+        Main.Size = (Main.Size.x + 1, Main.Size.y + 1, Main.Size.z + 1)
+        print("Upgrade bought:", game.Money)
+~~~
 
 Set any physical object as a pickup item with one line: `Main.Item = True`. Click it to pick it up, click again to run its `on_use()` callback, and press Q to drop it. Only one item may be held at once. Python scripts are **not sandboxed** and may access capabilities outside the intended API. Only run projects and scripts from sources you trust.
 
