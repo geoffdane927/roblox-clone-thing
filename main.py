@@ -407,7 +407,7 @@ class Editor(QMainWindow):
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
   self.physics=PhysicsWorld(self.scene);self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.;self.camera_yaw=0.;self.camera_pitch=0.
   self.runner.scene=self.scene;self.playing=True;self.runner.run();self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
-  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.graphics_action.setEnabled(True);self.menu_stop_action.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.viewport.enter_first_person();self.statusBar().showMessage("First-person Test — WASD move, mouse look, Space jump, Esc releases mouse; F1 opens graphics settings")
+  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.graphics_action.setEnabled(True);self.menu_stop_action.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.viewport.enter_first_person([part.id for part,_ in self.character_parts]);self.statusBar().showMessage("First-person Test — WASD move, mouse look, Space jump, Esc releases mouse; F1 opens graphics settings")
   self.refresh_all();self.viewport.setFocus()
  def stop_test(self):
   if not self.playing:return
