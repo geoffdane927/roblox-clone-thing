@@ -136,6 +136,14 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertEqual(clicks,[True])
   viewport.exit_first_person();viewport.close()
 
+ def test_first_person_center_ray_tracks_positive_x_at_ninety_degree_yaw(self):
+  viewport=SceneViewport();viewport.resize(320,240);scene=Scene()
+  target=scene.add(SceneObject(name="EastTarget",position=[8,0,0],size=[3,3,3]))
+  scene.add(SceneObject(name="NorthTarget",position=[0,0,-8],size=[3,3,3]))
+  viewport.rebuild(scene);viewport.enter_first_person();viewport.set_first_person_camera([0,0,0],90,0)
+  self.assertEqual(viewport.raycast(160,120),target.id)
+  viewport.exit_first_person();viewport.close()
+
  def test_first_person_raycast_ignores_hidden_avatar_meshes(self):
   viewport=SceneViewport();viewport.resize(320,240);scene=Scene()
   avatar=scene.add(SceneObject(name="Torso",position=[0,0,-3],size=[2,2,1],can_collide=False))
