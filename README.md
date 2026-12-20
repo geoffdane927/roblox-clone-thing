@@ -1,31 +1,43 @@
 # PyStudio
 
-A Python-first, Roblox-Studio-inspired 3D game editor. This is an independent project and does not load or export Roblox place files.
+A Python-first, Roblox-Studio-inspired 3D game editor. This is an independent project; it does not load or export Roblox place files.
 
 ## Run
 ```bash
 python -m pip install -r requirements.txt
 python main.py
 ```
+On Windows, run `run.bat`.
 
-## Included in this first editor build
-- 3D perspective viewport with grid, orbit/pan/zoom, selectable scene objects.
-- Create parts, cubes, spheres, and object-parented scripts.
-- Explorer hierarchy with nesting, rename, delete, and selection.
-- Left-side properties for transforms, color, physics, collision, anchoring, mass, gravity scale, friction, and transparency.
-- Python script editor. A script parented to an object receives that object as `Main`; `Main.Position`, `Main.Color`, and `Main.Anchored` address the parent directly.
-- Run/stop script execution in daemon threads with a deliberately limited API.
-- Undo/redo for editor scene changes.
-- Save/load a complete project as one `.rbxpy` file (ZIP container containing JSON scene data, scripts, and assets).
+## Editor features
+- 3D perspective viewport, grid, orbit/pan/zoom, parts and spheres.
+- Explorer hierarchy and object-parented Python scripts. A Script's parent is exposed as `Main`.
+- Properties for transforms, size, color, transparency, anchoring, collision, mass, gravity scale, friction and restitution.
+- Undo/redo and single-file `.rbxpy` project save/load.
+- Script trigger selector: **Start**, **Touched**, **Clicked**, **Update**, or **Manual**.
+- **Test** starts a temporary Play session with a controllable Player character. Use WASD to move and Space to jump. Stop returns to the edit scene and discards Play-session changes.
+- Play physics includes gravity, static/anchored parts, axis-aligned box collisions, floor/side contact, friction, restitution and grounded detection.
 
-## Script example
+## Script API
+A script is parented to the object it controls:
 ```python
-# Main is the object that owns this Script.
-Main.Color = (1.0, 0.2, 0.1)
-Main.Position = (0, 2, 0)
+# Select Start to run this callback when Test begins.
+def on_start():
+    print("Hello from", Main.Name)
 
+# Select Touched for this object's touch callback.
+def on_touch():
+    Main.Color = (1.0, 0.2, 0.1)
+
+# Select Clicked for this object's click callback.
+def on_click():
+    Main.Anchored = not Main.Anchored
+
+# Select Update for a per-frame callback.
 def update(dt):
-    Main.Position = (Main.Position.x, Main.Position.y + dt, Main.Position.z)
+    Main.Rotation = (0, Main.Rotation.y + 90 * dt, 0)
 ```
+Available globals include `Main`, `workspace.FindFirstChild(name)`, `Vector3`, `wait(seconds)`, `print(...)`, `math`, and `time`.
 
-Scripts can also use `workspace`, `Vector3`, `wait(seconds)`, and `print(...)`. The runtime is not a security boundary: only run scripts you trust. The editor is a foundation, not a complete Roblox replacement; advanced networking, terrain sculpting, animation, audio, asset importing, and production-grade physics are planned extensions.
+## Current limitations
+This is an actively developed foundation, not feature parity with Roblox Studio. Physics is an axis-aligned rigid-body approximation (not rotation-aware and not a full constraint solver). The Play character is a simple physics-driven block, not a humanoid rig; the viewport camera does not yet follow it. Click triggers currently use double-click on the matching Explorer object. There is no asset marketplace, terrain editor, animation system, audio engine, networking, GUI runtime, joints, advanced character controller, or secure script sandbox. **Only run scripts you trust**: Python execution is not a security boundary.
