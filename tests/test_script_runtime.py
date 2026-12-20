@@ -49,9 +49,9 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.assertTrue(any("start failed" in x for x in self.output))
  def test_disabling_parent_stops_later_start_callbacks(self):
   self.add_script("Start","def on_start():\n Main.Enabled=False\n")
-  self.add_script("Start","def on_start():\n print('must not start')\n")
+  second=self.add_script("Start","def on_start():\n print('must not start')\n")
   self.runner.run()
-  self.assertTrue(self.wait_for(lambda:not self.parent.enabled))
+  self.assertTrue(self.wait_for(lambda:not self.parent.enabled and second.id not in self.runner.scripts))
   self.assertFalse(any("must not start" in x for x in self.output))
  def test_proxy_rejects_non_finite_position(self):
   proxy=ObjectProxy(self.parent,lambda:None)
