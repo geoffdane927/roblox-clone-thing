@@ -1,6 +1,7 @@
 """Object-scoped Python scripts with lifecycle and interaction callbacks. Not a security sandbox."""
 import threading,time,traceback,math
 from types import SimpleNamespace
+from .scene import SceneObject
 class Vector3(SimpleNamespace):
  def __init__(self,x=0,y=0,z=0):super().__init__(x=float(x),y=float(y),z=float(z))
  def __iter__(self):return iter((self.x,self.y,self.z))
@@ -62,7 +63,7 @@ class ObjectProxy:
    return destroy
   raise AttributeError(k)
  def __setattr__(self,k,val):
-  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color","Axis":"axis","AttachmentA":"attachment_a","AttachmentB":"attachment_b"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled","ConnectedTo":"connected_to","Length":"length","Stiffness":"stiffness","Damping":"damping","MotorSpeed":"motor_speed","MaxTorque":"max_torque","LowerLimit":"lower_limit","UpperLimit":"upper_limit","LimitsEnabled":"limits_enabled","MotorEnabled":"motor_enabled","Item":"is_item"}
+  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color","Axis":"axis","AttachmentA":"attachment_a","AttachmentB":"attachment_b"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled","ConnectedTo":"connected_to","Length":"length","Stiffness":"stiffness","Damping":"damping","MotorSpeed":"motor_speed","MaxTorque":"max_torque","LowerLimit":"lower_limit","UpperLimit":"upper_limit","LimitsEnabled":"limits_enabled","MotorEnabled":"motor_enabled","Item":"is_item","IsNPC":"is_npc","Health":"health","MaxHealth":"max_health","IsProjectile":"is_projectile","Damage":"damage"}
   if k in v:
    if isinstance(val,Vector3):val=list(val)
    if not isinstance(val,(tuple,list)) or len(val)!=3:raise ValueError(k+" needs 3 values")
