@@ -193,4 +193,20 @@ class PhysicsTests(unittest.TestCase):
   self.assertGreaterEqual(world.joint_angles[joint.id],-5.0001)
   self.assertLessEqual(body.rotation[1],5.1)
 
+
+ def test_hard_joint_projection_does_not_launch_body_on_next_step(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[10,100,0],anchored=False,gravity_scale=0))
+  scene.add(SceneObject(kind="Weld",connected_to=body.id),anchor.id)
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.step(1/60);first=body.position[:]
+  world.step(1/60)
+  self.assertLess(math.dist(body.position,first),1e-4)
+  self.assertLess(max(abs(v) for v in world.velocity[body.id]),1e-4)
+ def test_spring_damping_reduces_radial_velocity(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[10,100,0],anchored=False,gravity_scale=0))
+  spring=SceneObject(kind="Spring",connected_to=body.id,length=5.,stiffness=0.,damping=100.)
+  scene.add(spring,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(body.id,[5,0,0]);world.step(.05)
+  self.assertLess(abs(world.velocity[body.id][0]),5.)
+
 if __name__=="__main__":unittest.main()
