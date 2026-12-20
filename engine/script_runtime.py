@@ -153,7 +153,8 @@ class ScriptRunner:
    speed=float(speed);damage=float(damage);radius=float(size)
    if not all(math.isfinite(v) for v in (speed,damage,radius)) or speed<0 or damage<0 or radius<=0:raise ValueError("Projectile settings must be finite and valid")
    pos=[pos[i]+direction[i]/length*(radius+.7) for i in range(3)]
-   obj=SceneObject(name="Projectile",kind="Sphere",position=pos,size=[radius*2]*3,color=[1.,.75,.15],anchored=False,can_collide=True,friction=0.,restitution=.1,is_projectile=True,damage=damage)
+   owner=next((item for item in list(self.scene.objects.values()) if item.name=="Player" and item.enabled),parent)
+   obj=SceneObject(name="Projectile",kind="Sphere",position=pos,size=[radius*2]*3,color=[1.,.75,.15],anchored=False,can_collide=True,friction=0.,restitution=.1,is_projectile=True,damage=damage,owner_id=owner.id)
    self.scene.add(obj);self.changed()
    if self.physics:self.physics.set_velocity(obj.id,[v/length*speed for v in direction])
    self.dispatch("Spawned",obj.id);return proxy(obj)
