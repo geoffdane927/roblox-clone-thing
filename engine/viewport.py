@@ -38,12 +38,20 @@ class SceneViewport(gl.GLViewWidget):
                                    color=tuple(obj.color)+(1.0-obj.transparency,))
                 self.addItem(item);self.meshes[obj.id]=item;self._mesh_state[obj.id]=signature
             item=self.meshes[obj.id]
-            item.resetTransform()
-            if obj.kind=="Sphere":item.scale(max(.02,obj.size[0])/2,max(.02,obj.size[1])/2,max(.02,obj.size[2])/2)
-            item.translate(*obj.position)
-            if any(obj.rotation):
-                item.rotate(obj.rotation[0],1,0,0);item.rotate(obj.rotation[1],0,1,0);item.rotate(obj.rotation[2],0,0,1)
+            self._apply_transform(item,obj)
             self._set_item_color(obj.id,obj)
+    def _apply_transform(self,item,obj):
+        item.resetTransform()
+        if obj.kind=="Sphere":item.scale(max(.02,obj.size[0])/2,max(.02,obj.size[1])/2,max(.02,obj.size[2])/2)
+        item.translate(*obj.position)
+        if any(obj.rotation):
+            item.rotate(obj.rotation[0],1,0,0);item.rotate(obj.rotation[1],0,1,0);item.rotate(obj.rotation[2],0,0,1)
+    def update_positions(self,scene,object_ids):
+        """Update only moving objects during Play; full sync handles edits."""
+        self._scene=scene
+        for object_id in object_ids:
+            obj=scene.objects.get(object_id);item=self.meshes.get(object_id)
+            if obj is not None and item is not None and obj.enabled:self._apply_transform(item,obj)
     def _set_item_color(self,object_id,obj):
         item=self.meshes.get(object_id)
         if item is None:return
