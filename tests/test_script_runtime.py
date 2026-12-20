@@ -35,6 +35,20 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.add_script("GlobalClicked","def on_global_click():\n print('global click fired')\n")
   self.runner.run();self.runner.dispatch("GlobalClicked",None)
   self.assertTrue(any("global click fired" in line for line in self.output))
+ def test_equipped_item_global_click_spawns_projectile_even_with_default_start_trigger(self):
+  script=self.add_script("Start", """Main.Item = True
+game.EquipItem(Main)
+
+def on_global_click():
+ workspace.SpawnProjectile(game.CameraPosition, game.CameraDirection, speed=55, damage=30, size=0.2)
+ """)
+  self.runner.run()
+  self.runner.dispatch("GlobalClicked",None)
+  shots=[o for o in self.scene.objects.values() if o.is_projectile]
+  self.assertEqual(len(shots),1)
+  self.assertEqual(shots[0].owner_id,self.player.id)
+  self.assertAlmostEqual(shots[0].damage,30.0)
+
  def test_clicked_trigger_targets_the_part_under_crosshair(self):
   self.add_script("Clicked","def on_click():\n print('part click fired')\n")
   self.runner.run();self.runner.dispatch("Clicked",self.parent.id)
