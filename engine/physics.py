@@ -98,6 +98,10 @@ class PhysicsWorld:
         self.set_velocity(oid, [velocity[i] + values[i] / mass for i in range(3)])
 
     @staticmethod
+    def _wrap_degrees(value):
+        return (float(value)+180.0)%360.0-180.0
+
+    @staticmethod
     def half(obj):
         return [max(0.02, float(v)) / 2.0 for v in obj.size]
 
@@ -245,8 +249,8 @@ class PhysicsWorld:
         if total<=0:return
         for i in range(3):
             correction=cross[i]/sine*angle
-            if ia:a.rotation[i]=(a.rotation[i]-math.degrees(correction*ia/total))%360.
-            if ib:b.rotation[i]=(b.rotation[i]+math.degrees(correction*ib/total))%360.
+            if ia:a.rotation[i]=self._wrap_degrees(a.rotation[i]-math.degrees(correction*ia/total))
+            if ib:b.rotation[i]=self._wrap_degrees(b.rotation[i]+math.degrees(correction*ib/total))
 
     def solve_constraints(self,dt,iterations=8):
         """Solve scene joints with iterative inverse-mass position projection."""
@@ -318,7 +322,7 @@ class PhysicsWorld:
             if omega is not None or any(alpha):
                 omega=self.angular_velocity.setdefault(obj.id,[0.,0.,0.])
                 for i in range(3):
-                    obj.rotation[i]=(obj.rotation[i]+math.degrees(omega[i]*dt+.5*alpha[i]*dt*dt))%360.
+                    obj.rotation[i]=self._wrap_degrees(obj.rotation[i]+math.degrees(omega[i]*dt+.5*alpha[i]*dt*dt))
                     omega[i]=max(-100.,min(100.,omega[i]+alpha[i]*dt))
         # Keep Verlet history consistent with positional corrections.
         for obj in self.scene.objects.values():
