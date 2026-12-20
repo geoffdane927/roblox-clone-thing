@@ -29,5 +29,8 @@ class SceneViewport(gl.GLViewWidget):
             if any(obj.rotation): item.rotate(obj.rotation[0],1,0,0); item.rotate(obj.rotation[1],0,1,0); item.rotate(obj.rotation[2],0,0,1)
             self.addItem(item); self.meshes[obj.id]=item
             if obj.id==self.selected: item.setColor((1.0,.72,.18,1))
+    def follow(self,position):
+        self.opts["center"]=QVector3D(float(position[0]),float(position[1]),float(position[2]))
+        self.update()
     def select(self,object_id):
         self.selected=object_id
