@@ -12,7 +12,7 @@ class FakeViewport(QWidget):
  def rebuild(self,scene):self.scene=scene
  def select(self,object_id):self.selected=object_id
  def follow(self,position):self.camera_target=position
- def enter_first_person(self):self.first_person=True
+ def enter_first_person(self):self.first_person=True;self.camera_yaw=0.;self.camera_pitch=0.
  def exit_first_person(self):self.first_person=False
  def release_mouse_capture(self):self.mouse_released=True
  def set_first_person_camera(self,position,yaw,pitch):self.camera_target=position;self.camera_yaw=yaw;self.camera_pitch=pitch
@@ -96,6 +96,13 @@ class EditorSmokeTests(unittest.TestCase):
   for part,offset in self.editor.character_parts:
    expected=[self.editor.player.position[i]+offset[i] for i in range(3)]
    self.assertEqual(part.position,expected)
+  self.editor.stop_test()
+ def test_mouse_yaw_changes_forward_movement_direction(self):
+  self.editor.start_test();self.editor.viewport.camera_yaw=90.;self.editor.keys={"W"}
+  self.editor.last_tick=__import__("time").monotonic()-.05;self.editor._tick_impl()
+  velocity=self.editor.physics.velocity[self.editor.player_id]
+  self.assertAlmostEqual(velocity[0],8.,places=5)
+  self.assertAlmostEqual(velocity[2],0.,places=5)
   self.editor.stop_test()
  def test_play_movement_is_normalized_and_updates_only_moving_meshes(self):
   self.editor.start_test();self.editor.player.friction=0.;self.editor.keys={"W","D"};self.editor.last_tick=__import__("time").monotonic()-.05
