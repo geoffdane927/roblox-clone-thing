@@ -329,4 +329,11 @@ class PhysicsTests(unittest.TestCase):
   self.assertEqual(floor.position,floor_position)
   self.assertGreater(world.velocity[body.id][1],-5.)
 
+
+ def test_asymmetric_free_spinner_has_gyroscopic_precession(self):
+  scene=Scene();body=scene.add(SceneObject(size=[1,2,3],anchored=False,gravity_scale=0))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_angular_velocity(body.id,[0,2,3])
+  world.step(.01)
+  self.assertGreater(world.angular_velocity[body.id][0],0.)
+
 if __name__=="__main__":unittest.main()
