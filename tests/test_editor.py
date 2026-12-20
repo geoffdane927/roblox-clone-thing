@@ -2,6 +2,8 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 import unittest,time
 from PySide6.QtWidgets import QApplication,QWidget
+from PySide6.QtCore import QEvent,Qt
+from PySide6.QtGui import QKeyEvent
 from unittest.mock import patch
 from main import Editor
 from engine.scene import SceneObject
@@ -94,6 +96,14 @@ class EditorSmokeTests(unittest.TestCase):
   velocity=self.editor.physics.velocity[self.editor.player_id]
   self.assertAlmostEqual((velocity[0]**2+velocity[2]**2)**.5,8.,places=5)
   self.assertIn(self.editor.player_id,self.editor.viewport.updated_ids)
+  self.editor.stop_test()
+ def test_space_key_dispatches_keypressed_script(self):
+  parent=self.editor.scene.objects[self.editor.selected]
+  self.editor.scene.add(SceneObject(name="KeyLogic",kind="Script",run_on="KeyPressed",script="def on_key(key):\\n print('key:', key)\\n"),parent.id)
+  self.editor.refresh_all();self.editor.start_test()
+  event=QKeyEvent(QEvent.KeyPress,Qt.Key_Space,Qt.NoModifier)
+  self.app.sendEvent(self.editor.viewport,event)
+  self.assertIn("key: SPACE",self.editor.log.toPlainText())
   self.editor.stop_test()
  def test_runtime_script_updates_explorer_and_locks_properties(self):
   parent=self.editor.scene.objects[self.editor.selected]
