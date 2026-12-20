@@ -130,6 +130,26 @@ class PhysicsWorld:
             if hit is None:
                 continue
             fraction, _normal = hit
+            # The first-person character is a moving body controlled by the
+            # character controller. Transfer a deliberately limited amount of
+            # its horizontal motion to light/dynamic props when it walks into
+            # them. Static geometry and very heavy props remain effectively
+            # immovable; the target speed cap prevents runaway acceleration
+            # across the physics substeps of a single frame.
+            if (obj.name == "Player" and not other.anchored
+                    and other.kind in ("Part", "Sphere", "SpawnLocation")
+                    and axis in (0, 2) and delta * _normal[axis] < 0):
+                player_mass = max(0.001, float(obj.mass))
+                other_mass = max(0.001, float(other.mass))
+                player_speed = abs(self.velocity.get(obj.id, [0.0] * 3)[axis])
+                target_speed = min(3.25, max(0.65, player_speed * 0.35))
+                target_speed *= player_mass / (player_mass + other_mass)
+                direction = 1.0 if delta > 0 else -1.0
+                other_velocity = self.velocity.setdefault(other.id, [0.0, 0.0, 0.0])[:]
+                current_along = other_velocity[axis] * direction
+                if current_along < target_speed:
+                    other_velocity[axis] = direction * target_speed
+                    self.set_velocity(other.id, other_velocity)
             if fraction <= best_fraction + 1e-8:
                 if fraction < best_fraction - 1e-8:
                     hit_objects = []
