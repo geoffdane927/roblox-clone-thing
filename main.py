@@ -211,11 +211,11 @@ class Editor(QMainWindow):
   self.player=SceneObject(name="Player",kind="Part",position=[base[0],base[1]+2.1,base[2]],size=[1.2,2.6,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8,transparency=1.)
   self.scene.add(self.player);self.player_id=self.player.id;self.character_parts=[]
   for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
-   part=SceneObject(name=name,kind=kind,position=[base[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
+   part=SceneObject(name=name,kind=kind,position=[self.player.position[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
   self.physics=PhysicsWorld(self.scene);self.touching=set()
   self.runner.scene=self.scene;self.playing=True;self.runner.run();self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
-  self.test_action.setText("▶ Resume / Stop");self.stop_action.setEnabled(True);self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, double-click an Explorer object to click it")
+  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, double-click an Explorer object to click it")
   self.refresh_all();self.viewport.setFocus()
  def stop_test(self):
   if not self.playing:return
