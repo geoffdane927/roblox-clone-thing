@@ -3,12 +3,22 @@ import math
 import numpy as np
 import pyqtgraph.opengl as gl
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QVector3D, QCursor
+from PySide6.QtGui import QVector3D, QCursor, QSurfaceFormat
+from OpenGL import GL
 from PySide6.QtWidgets import QLabel
 
 class SceneViewport(gl.GLViewWidget):
     def __init__(self,parent=None):
         super().__init__(parent)
+        # Request a multisampled framebuffer before Qt creates the GL context.
+        surface_format=QSurfaceFormat()
+        surface_format.setRenderableType(QSurfaceFormat.OpenGL)
+        surface_format.setVersion(2,1)
+        surface_format.setSamples(4)
+        surface_format.setDepthBufferSize(24)
+        surface_format.setStencilBufferSize(8)
+        surface_format.setSwapInterval(1)
+        self.setFormat(surface_format)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setBackgroundColor((30,34,43))
         self.setCameraPosition(distance=22,elevation=22,azimuth=45)
@@ -17,9 +27,20 @@ class SceneViewport(gl.GLViewWidget):
         self.crosshair.setStyleSheet("QLabel { color: white; font-size: 24px; font-weight: bold; background: transparent; }")
         self.crosshair.setAttribute(Qt.WA_TransparentForMouseEvents,True); self.crosshair.hide()
         self.meshes={}; self._mesh_state={}; self.selected=None; self._scene=None
-        self.graphics_settings={"render_distance":250,"lighting":True}
+        self.graphics_settings={"render_distance":250,"lighting":True,"anti_aliasing":True,"quality":"High"}
         self.constraint_items={}
         axis=gl.GLAxisItem(); axis.setSize(3,3,3); self.addItem(axis)
+
+    def initializeGL(self):
+        super().initializeGL()
+        GL.glEnable(GL.GL_DEPTH_TEST)
+        GL.glDepthFunc(GL.GL_LEQUAL)
+        if self.graphics_settings.get('anti_aliasing',True):
+            GL.glEnable(GL.GL_MULTISAMPLE)
+            GL.glEnable(GL.GL_LINE_SMOOTH)
+            GL.glHint(GL.GL_LINE_SMOOTH_HINT,GL.GL_NICEST)
+        GL.glClearDepth(1.0)
+
     def _cube(self, size):
         x,y,z=[max(.02,float(v))/2 for v in size]
         verts=np.array([[-x,-y,-z],[x,-y,-z],[x,y,-z],[-x,y,-z],[-x,-y,z],[x,-y,z],[x,y,z],[-x,y,z]],dtype=float)
@@ -34,7 +55,15 @@ class SceneViewport(gl.GLViewWidget):
             except (TypeError,ValueError,OverflowError): distance=merged["render_distance"]
             merged["render_distance"]=max(25,min(2000,distance))
             merged["lighting"]=bool(settings.get("lighting",merged["lighting"]))
+            merged["anti_aliasing"]=bool(settings.get("anti_aliasing",merged.get("anti_aliasing",True)))
+            quality=str(settings.get("quality",merged.get("quality","High"))).title()
+            merged["quality"]=quality if quality in ("Low","Medium","High","Ultra") else "High"
         self.graphics_settings=merged
+        if self.context() is not None and self.context().isValid():
+            if merged["anti_aliasing"]:
+                GL.glEnable(GL.GL_MULTISAMPLE); GL.glEnable(GL.GL_LINE_SMOOTH)
+            else:
+                GL.glDisable(GL.GL_MULTISAMPLE); GL.glDisable(GL.GL_LINE_SMOOTH)
         if self._scene is not None:
             self.rebuild(self._scene)
 
@@ -122,14 +151,15 @@ class SceneViewport(gl.GLViewWidget):
                 self.removeItem(self.meshes.pop(object_id))
                 self._mesh_state.pop(object_id,None)
         for obj in desired.values():
-            signature=(obj.kind,tuple(obj.size),obj.transparency,self.graphics_settings["lighting"])
+            signature=(obj.kind,tuple(obj.size),obj.transparency,self.graphics_settings["lighting"],self.graphics_settings["quality"])
             if obj.id not in self.meshes or self._mesh_state.get(obj.id)!=signature:
                 old=self.meshes.pop(obj.id,None)
                 if old is not None:self.removeItem(old)
-                mesh=gl.MeshData.sphere(rows=16,cols=24) if obj.kind=="Sphere" else self._cube(obj.size)
+                detail={"Low":(12,18),"Medium":(20,30),"High":(32,48),"Ultra":(48,72)}[self.graphics_settings["quality"]]
+                mesh=gl.MeshData.sphere(rows=detail[0],cols=detail[1]) if obj.kind=="Sphere" else self._cube(obj.size)
                 shader="shaded" if self.graphics_settings["lighting"] else "balloon"
-                item=gl.GLMeshItem(meshdata=mesh,smooth=obj.kind=="Sphere",shader=shader,
-                                   drawEdges=obj.transparency<.999,edgeColor=(.12,.14,.18,1),
+                item=gl.GLMeshItem(meshdata=mesh,smooth=True,shader=shader,
+                                   drawEdges=obj.transparency<.999,edgeColor=(.08,.09,.12,.9),
                                    color=tuple(obj.color)+(1.0-obj.transparency,))
                 self.addItem(item);self.meshes[obj.id]=item;self._mesh_state[obj.id]=signature
             item=self.meshes[obj.id]
