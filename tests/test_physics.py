@@ -292,4 +292,22 @@ class PhysicsTests(unittest.TestCase):
   for _ in range(5):world.step(1/60)
   self.assertIn(frozenset((floor.id,body.id)),world.contacts)
 
+
+ def test_rotated_parallel_parts_do_not_collide_from_aabb_false_positive(self):
+  scene=Scene()
+  scene.add(SceneObject(position=[0,100,0],size=[4,.2,.2],rotation=[0,0,45],anchored=True))
+  body=scene.add(SceneObject(position=[-.848528,100.848528,0],size=[4,.2,.2],rotation=[0,0,45],anchored=False,gravity_scale=0))
+  original=body.position[:]
+  PhysicsWorld(scene,gravity=(0,0,0)).step(1/60)
+  for i in range(3):self.assertAlmostEqual(body.position[i],original[i],places=4)
+
+ def test_rotated_thin_wall_blocks_fast_swept_body(self):
+  scene=Scene()
+  wall=scene.add(SceneObject(position=[5,100,0],size=[.15,8,8],rotation=[0,0,20],anchored=True))
+  body=scene.add(SceneObject(position=[0,100,0],size=[.2,.2,.2],rotation=[0,0,30],anchored=False,gravity_scale=0))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(body.id,[10000,0,0])
+  world.step(.1)
+  self.assertLess(body.position[0],5.0)
+  self.assertIn(frozenset((wall.id,body.id)),world.contacts)
+
 if __name__=="__main__":unittest.main()
