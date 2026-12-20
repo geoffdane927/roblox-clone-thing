@@ -13,13 +13,13 @@ class Editor(QMainWindow):
  script_output=Signal(str)
  def __init__(self):
   super().__init__();self.setWindowTitle("PyStudio — Python Game Studio");self.resize(1500,940)
-  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False
+  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.viewport.exit_first_person();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False
   self.viewport=SceneViewport();self.setCentralWidget(self.viewport)
   self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts();self.build_test_menu()
   self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
   self.runner=ScriptRunner(self.scene,self.scene_changed.emit,self.script_output.emit)
   QApplication.instance().installEventFilter(self)
-  self.timer=QTimer(self);self.timer.timeout.connect(self.tick);self.graphics_settings={"render_distance":250,"lighting":True,"grid":True,"fps":60};self.viewport.set_graphics_settings(self.graphics_settings)
+  self.timer=QTimer(self);self.timer.timeout.connect(self.tick);self.graphics_settings={"render_distance":250,"lighting":True,"fps":60};self.viewport.set_graphics_settings(self.graphics_settings)
   self.setStatusBar(QStatusBar());self.add_object("Part")
   self.statusBar().showMessage("Edit mode — create a scene, then press Test")
  def build_test_menu(self):
@@ -35,13 +35,12 @@ class Editor(QMainWindow):
   form=QFormLayout(dialog)
   distance=QSpinBox();distance.setRange(25,2000);distance.setSingleStep(25);distance.setSuffix(" studs");distance.setValue(self.graphics_settings["render_distance"])
   lighting=QCheckBox("Enable shaded lighting");lighting.setChecked(self.graphics_settings["lighting"])
-  grid=QCheckBox("Show editor grid");grid.setChecked(self.graphics_settings["grid"])
   fps=QComboBox();fps.addItems(["30","60","120"]);fps.setCurrentText(str(self.graphics_settings["fps"]))
-  form.addRow("Render distance",distance);form.addRow("Lighting",lighting);form.addRow("Grid",grid);form.addRow("Frame-rate cap",fps)
+  form.addRow("Render distance",distance);form.addRow("Lighting",lighting);form.addRow("Frame-rate cap",fps)
   buttons=QDialogButtonBox(QDialogButtonBox.Apply|QDialogButtonBox.Cancel)
   buttons.button(QDialogButtonBox.Apply).clicked.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
   if dialog.exec()!=QDialog.Accepted:return
-  self.apply_graphics_settings({"render_distance":distance.value(),"lighting":lighting.isChecked(),"grid":grid.isChecked(),"fps":int(fps.currentText())})
+  self.apply_graphics_settings({"render_distance":distance.value(),"lighting":lighting.isChecked(),"fps":int(fps.currentText())})
   self.statusBar().showMessage("Graphics settings applied")
 
  def apply_graphics_settings(self,settings):
@@ -51,7 +50,7 @@ class Editor(QMainWindow):
   try:fps=int(settings.get("fps",60))
   except (AttributeError,TypeError,ValueError,OverflowError):fps=60
   if fps not in (30,60,120):fps=60
-  self.graphics_settings={"render_distance":max(25,min(2000,distance)),"lighting":bool(settings.get("lighting",True)),"grid":bool(settings.get("grid",True)),"fps":fps}
+  self.graphics_settings={"render_distance":max(25,min(2000,distance)),"lighting":bool(settings.get("lighting",True)),"fps":fps}
   self.viewport.set_graphics_settings(self.graphics_settings)
   self.timer.setInterval(max(1,round(1000/fps)))
 
@@ -378,14 +377,14 @@ class Editor(QMainWindow):
   self.play_snapshot=copy.deepcopy(self.scene.to_dict())
   spawn=next((o for o in self.scene.objects.values() if o.kind=="SpawnLocation" and o.enabled),None);base=spawn.position[:] if spawn else [0.,0.,0.]
   self.floor=SceneObject(name="PlayFloor",kind="Part",position=[base[0],base[1]-.5,base[2]],size=[100,1,100],color=[.28,.31,.36],anchored=True);self.scene.add(self.floor)
-  self.player=SceneObject(name="Player",kind="Part",position=[base[0],base[1]+2.6,base[2]],size=[1.2,2.6,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8,transparency=1.)
+  self.player=SceneObject(name="Player",kind="Part",position=[base[0],base[1]+1.3,base[2]],size=[1.2,2.6,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8,transparency=1.)
   self.scene.add(self.player);self.player_id=self.player.id;self.character_parts=[]
   for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
    part=SceneObject(name=name,kind=kind,position=[self.player.position[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
-  self.physics=PhysicsWorld(self.scene);self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.
+  self.physics=PhysicsWorld(self.scene);self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.;self.camera_yaw=0.;self.camera_pitch=0.
   self.runner.scene=self.scene;self.playing=True;self.runner.run();self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
-  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.test_menu.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump; press F1 or use the Test menu for settings and loading games")
+  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.test_menu.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.viewport.enter_first_person();self.statusBar().showMessage("First-person Test — WASD move, mouse look, Space jump, Esc releases mouse; F1 opens graphics settings")
   self.refresh_all();self.viewport.setFocus()
  def stop_test(self):
   if not self.playing:return
@@ -402,7 +401,8 @@ class Editor(QMainWindow):
   move_x=("D" in self.keys)-("A" in self.keys);move_z=("S" in self.keys)-("W" in self.keys)
   length=(move_x*move_x+move_z*move_z)**.5
   if length>0:move_x/=length;move_z/=length
-  vel[0]=move_x*speed;vel[2]=move_z*speed
+  yaw=math.radians(self.camera_yaw);right=(math.cos(yaw),math.sin(yaw));forward=(math.sin(yaw),-math.cos(yaw))
+  vel[0]=(right[0]*move_x+forward[0]*(-move_z))*speed;vel[2]=(right[1]*move_x+forward[1]*(-move_z))*speed
   self.jump_buffer=max(0.,self.jump_buffer-dt)
   if p.id in self.physics.grounded:self.coyote_timer=.12
   else:self.coyote_timer=max(0.,self.coyote_timer-dt)
@@ -426,8 +426,11 @@ class Editor(QMainWindow):
     if oid not in self.touching:self.runner.dispatch("Touched",oid)
   self.touching=new_touching
   for part,offset in self.character_parts:part.position=[p.position[i]+offset[i] for i in range(3)]
-  self.viewport.follow(p.position);self.viewport.update_positions(self.scene,self.moving_ids)
+  self.viewport.set_first_person_camera([p.position[0],p.position[1]+.65,p.position[2]],self.camera_yaw,self.camera_pitch);self.viewport.update_positions(self.scene,self.moving_ids)
  def eventFilter(self,obj,event):
+  if self.playing and event.type()==QEvent.KeyPress and event.key()==Qt.Key_Escape:
+   self.viewport.release_mouse_capture();self.statusBar().showMessage("Mouse released — click the viewport to recapture; WASD still moves")
+   return True
   if self.playing and event.type() in (QEvent.KeyPress,QEvent.KeyRelease):
    mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"};key=mapping.get(event.key())
    if key:
