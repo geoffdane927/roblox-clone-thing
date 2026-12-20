@@ -99,7 +99,7 @@ class EditorSmokeTests(unittest.TestCase):
   self.editor.stop_test()
  def test_space_key_dispatches_keypressed_script(self):
   parent=self.editor.scene.objects[self.editor.selected]
-  self.editor.scene.add(SceneObject(name="KeyLogic",kind="Script",run_on="KeyPressed",script="def on_key(key):\\n print('key:', key)\\n"),parent.id)
+  self.editor.scene.add(SceneObject(name="KeyLogic",kind="Script",run_on="KeyPressed",script="def on_key(key):\n print('key:', key)\n"),parent.id)
   self.editor.refresh_all();self.editor.start_test()
   event=QKeyEvent(QEvent.KeyPress,Qt.Key_Space,Qt.NoModifier)
   self.app.sendEvent(self.editor.viewport,event)
