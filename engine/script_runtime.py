@@ -52,7 +52,7 @@ class ScriptRunner:
    if not math.isfinite(seconds):raise ValueError("wait() needs a finite number")
    return stop_event.wait(max(0.,min(seconds,10.)))
   return {"Main":ObjectProxy(parent,self.changed),"workspace":workspace,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"time":time,
-   "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate}}
+   "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate,"dict":dict,"set":set,"sum":sum,"zip":zip,"sorted":sorted,"any":any,"all":all,"isinstance":isinstance,"Exception":Exception,"RuntimeError":RuntimeError,"ValueError":ValueError,"TypeError":TypeError,"KeyError":KeyError,"IndexError":IndexError,"ZeroDivisionError":ZeroDivisionError,"NameError":NameError,"AttributeError":AttributeError}}
  def run(self):
   self.stop();run_event=threading.Event();self.stop_event=run_event;run_scripts={};self.scripts=run_scripts
   for s in list(self.scene.objects.values()):
