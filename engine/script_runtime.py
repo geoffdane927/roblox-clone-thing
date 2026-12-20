@@ -157,7 +157,7 @@ class ObjectProxy:
    o.enabled=False
   self._changed()
 class ScriptRunner:
- def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={};self.physics=None;self.game_state=GameState()
+ def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={};self.physics=None;self.game_state=GameState();self.camera_yaw=0.;self.camera_pitch=0.
  def _env(self,s,stop_event):
   parent=self.scene.objects.get(s.parent_id)
   if not parent or not parent.enabled:return None
@@ -219,7 +219,13 @@ class ScriptRunner:
   return {"Main":ObjectProxy(parent,self.changed,self.scene,self.physics,self.dispatch),"workspace":workspace,"game":self.game_state,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"random":__import__("random"),"time":time,
    "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate,"dict":dict,"set":set,"sum":sum,"zip":zip,"sorted":sorted,"any":any,"all":all,"isinstance":isinstance,"Exception":Exception,"RuntimeError":RuntimeError,"ValueError":ValueError,"TypeError":TypeError,"KeyError":KeyError,"IndexError":IndexError,"ZeroDivisionError":ZeroDivisionError,"NameError":NameError,"AttributeError":AttributeError}}
  def run(self):
-  self.stop();self.game_state=GameState();run_event=threading.Event();self.stop_event=run_event;run_scripts={};self.scripts=run_scripts
+  self.stop();self.game_state=GameState();self.game_state.Started=True
+  player=next((o for o in list(self.scene.objects.values()) if o.name=="Player" and o.enabled),None)
+  if player:
+   yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
+   self.game_state.CameraPosition=Vector3(player.position[0],player.position[1]+1.15,player.position[2])
+   self.game_state.CameraDirection=Vector3(math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch))
+  run_event=threading.Event();self.stop_event=run_event;run_scripts={};self.scripts=run_scripts
   for s in list(self.scene.objects.values()):
    if s.kind!="Script" or not s.enabled:continue
    try:
