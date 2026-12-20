@@ -97,6 +97,12 @@ class EditorSmokeTests(unittest.TestCase):
    expected=[self.editor.player.position[i]+offset[i] for i in range(3)]
    self.assertEqual(part.position,expected)
   self.editor.stop_test()
+ def test_sprint_increases_horizontal_speed(self):
+  self.editor.start_test();self.editor.keys={"W","SHIFT"}
+  self.editor.last_tick=__import__("time").monotonic()-.05;self.editor._tick_impl()
+  velocity=self.editor.physics.velocity[self.editor.player_id]
+  self.assertAlmostEqual((velocity[0]**2+velocity[2]**2)**.5,14.,places=5)
+  self.editor.stop_test()
  def test_mouse_yaw_changes_forward_movement_direction(self):
   self.editor.start_test();self.editor.viewport.camera_yaw=90.;self.editor.keys={"W"}
   self.editor.last_tick=__import__("time").monotonic()-.05;self.editor._tick_impl()
