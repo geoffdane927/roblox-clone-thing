@@ -25,6 +25,10 @@ class ObjectProxy:
     length=math.sqrt(sum(x*x for x in values))
     values=[x/length for x in values] if length>1e-9 else [0.,1.,0.]
    setattr(o,v[k],values)
+  elif k=="ConnectedTo":
+   if not isinstance(val,str) or len(val)>128:raise ValueError("ConnectedTo must be an object id")
+   if val and val==o.parent_id:raise ValueError("ConnectedTo cannot reference the constraint's own parent")
+   o.connected_to=val
   elif k in p:
    if k=="Name":
     if not isinstance(val,str) or not val.strip():raise ValueError("Name must be a non-empty string")
@@ -45,10 +49,6 @@ class ObjectProxy:
     elif k in ("LowerLimit","UpperLimit"):number=min(36000.,max(-36000.,number))
     setattr(o,p[k],number)
     if k in ("LowerLimit","UpperLimit") and o.lower_limit>o.upper_limit:o.lower_limit,o.upper_limit=o.upper_limit,o.lower_limit
-   elif k=="ConnectedTo":
-    if not isinstance(val,str) or len(val)>128:raise ValueError("ConnectedTo must be an object id")
-    if val and val==o.parent_id:raise ValueError("ConnectedTo cannot reference the constraint's own parent")
-    o.connected_to=val
   else:raise AttributeError("Unknown property "+k)
   self._changed()
 class ScriptRunner:
