@@ -43,6 +43,23 @@ class EditorSmokeTests(unittest.TestCase):
   self.editor.select(restored.id)
   self.editor.delete_selected()
   self.assertEqual(self.editor.selected,self.editor.scene.root_id)
+ def test_property_edits_and_undo_restore_values(self):
+  self.editor.fields["name"].setText("Renamed")
+  self.editor.apply_properties()
+  self.assertEqual(self.editor.scene.objects[self.editor.selected].name,"Renamed")
+  self.editor.undo()
+  self.assertEqual(self.editor.scene.objects[self.editor.selected].name,"Part")
+ def test_script_and_trigger_edits_keep_separate_undo_steps(self):
+  parent=self.editor.scene.objects[self.editor.selected]
+  script=self.editor.scene.add(SceneObject(name="Logic",kind="Script",script="x=1"),parent.id)
+  self.editor.refresh_all();self.editor.select(script.id)
+  self.editor.script.setPlainText("x=2")
+  self.editor.trigger.setCurrentText("Manual")
+  self.editor.script.setPlainText("x=3")
+  self.editor.undo()
+  restored=self.editor.scene.objects[script.id]
+  self.assertEqual(restored.run_on,"Manual")
+  self.assertEqual(restored.script,"x=2")
  def test_unchanged_properties_do_not_create_undo_entry(self):
   before=len(self.editor.undo_stack)
   self.editor.apply_properties()
