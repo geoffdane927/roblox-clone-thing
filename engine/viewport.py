@@ -1,11 +1,13 @@
 """3D viewport widgets."""
 import numpy as np
 import pyqtgraph.opengl as gl
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QVector3D
 
 class SceneViewport(gl.GLViewWidget):
     def __init__(self,parent=None):
         super().__init__(parent)
+        self.setFocusPolicy(Qt.StrongFocus)
         self.setBackgroundColor((30,34,43))
         self.setCameraPosition(distance=22,elevation=22,azimuth=45)
         self.grid=gl.GLGridItem(); self.grid.setSize(40,40); self.grid.setSpacing(1,1); self.addItem(self.grid)
