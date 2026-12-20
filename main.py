@@ -213,6 +213,7 @@ class Editor(QMainWindow):
   bid=target.currentData()
   if not bid or bid==obj.parent_id:
    QMessageBox.warning(self,"Invalid joint","Choose a different connected part.");return
+  self.snapshot()
   if bid!=obj.connected_to:
    a=self.scene.objects.get(obj.parent_id);old_b=self.scene.objects.get(obj.connected_to);new_b=self.scene.objects.get(bid)
    if a is not None and new_b is not None:
@@ -222,7 +223,7 @@ class Editor(QMainWindow):
     mid=[(pa[i]+pb[i])*.5 for i in range(3)]
     obj.attachment_a=self._world_to_local(a.rotation,[mid[i]-a.position[i] for i in range(3)])
     obj.attachment_b=self._world_to_local(new_b.rotation,[mid[i]-new_b.position[i] for i in range(3)])
-  self.snapshot();obj.kind=kind.currentData();obj.name=obj.kind;obj.connected_to=bid
+  obj.kind=kind.currentData();obj.name=obj.kind;obj.connected_to=bid
   obj.length=length.value();obj.stiffness=stiffness.value();obj.damping=damping.value();obj.motor_speed=speed.value();obj.max_torque=torque.value();obj.axis=list(axis.currentData());obj.limits_enabled=limits.isChecked();obj.lower_limit=lower.value();obj.upper_limit=upper.value();obj.motor_enabled=motor.isChecked()
   self.refresh_all();self.select(obj.id)
 
