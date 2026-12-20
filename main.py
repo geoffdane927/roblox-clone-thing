@@ -13,7 +13,7 @@ class Editor(QMainWindow):
  script_output=Signal(str)
  def __init__(self):
   super().__init__();self.setWindowTitle("PyStudio — Python Game Studio");self.resize(1500,940)
-  self.scene=Scene();self.selected=None;self.path=None;self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False
+  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False
   self.viewport=SceneViewport();self.setCentralWidget(self.viewport)
   self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts()
   self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
