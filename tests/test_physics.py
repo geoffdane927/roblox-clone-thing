@@ -263,4 +263,14 @@ class PhysicsTests(unittest.TestCase):
   world=PhysicsWorld(scene,gravity=(0,0,0));world.set_angular_velocity(body.id,[0,1,0]);world.step(.1)
   self.assertAlmostEqual(body.rotation[1],math.degrees(.1),places=5)
 
+
+ def test_hinge_limits_clamp_external_angular_torque(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0))
+  joint=SceneObject(kind="Hinge",connected_to=body.id,limits_enabled=True,lower_limit=-5.,upper_limit=5.)
+  scene.add(joint,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0))
+  world.apply_torque(body.id,[0,100,0]);world.step(.1)
+  self.assertAlmostEqual(world.joint_angles[joint.id],5.,places=4)
+  self.assertAlmostEqual(body.rotation[1],5.,places=4)
+
 if __name__=="__main__":unittest.main()
