@@ -1,4 +1,4 @@
-import sys,time,copy,traceback
+import sys,time,copy,traceback,math
 from PySide6.QtCore import Qt,Signal,QTimer,QEvent
 from PySide6.QtGui import QAction,QColor
 from PySide6.QtWidgets import *
@@ -115,6 +115,16 @@ class Editor(QMainWindow):
  def _physical_objects(self):
   return [o for o in self.scene.objects.values() if o.kind in ("Part","Sphere","SpawnLocation")]
 
+ @staticmethod
+ def _world_to_local(rotation,vector):
+  x,y,z=[math.radians(v) for v in rotation]
+  cx,sx=math.cos(x),math.sin(x);cy,sy=math.cos(y),math.sin(y);cz,sz=math.cos(z),math.sin(z)
+  vx,vy,vz=vector
+  vx,vy=cz*vx+sz*vy,-sz*vx+cz*vy
+  vx,vz=cy*vx-sy*vz,sy*vx+cy*vz
+  vy,vz=cx*vy+sx*vz,-sx*vy+cx*vz
+  return [vx,vy,vz]
+
  def add_constraint_dialog(self):
   if self.playing:return
   bodies=self._physical_objects()
@@ -155,7 +165,7 @@ class Editor(QMainWindow):
    QMessageBox.warning(self,"Invalid joint","A joint needs two different parts.");return
   a=self.scene.objects[aid];b=self.scene.objects[bid];mid=[(a.position[i]+b.position[i])*.5 for i in range(3)]
   k=kind.currentData()
-  obj=SceneObject(name=k,kind=k,connected_to=bid,attachment_a=[mid[i]-a.position[i] for i in range(3)],attachment_b=[mid[i]-b.position[i] for i in range(3)],length=length.value() if k in ("Rope","Spring") else 5.,stiffness=stiffness.value(),damping=damping.value(),motor_speed=speed.value(),max_torque=torque.value(),axis=list(axis.currentData()),limits_enabled=limits.isChecked(),lower_limit=lower.value(),upper_limit=upper.value(),motor_enabled=motor.isChecked())
+  obj=SceneObject(name=k,kind=k,connected_to=bid,attachment_a=self._world_to_local(a.rotation,[mid[i]-a.position[i] for i in range(3)]),attachment_b=self._world_to_local(b.rotation,[mid[i]-b.position[i] for i in range(3)]),length=length.value() if k in ("Rope","Spring") else 5.,stiffness=stiffness.value(),damping=damping.value(),motor_speed=speed.value(),max_torque=torque.value(),axis=list(axis.currentData()),limits_enabled=limits.isChecked(),lower_limit=lower.value(),upper_limit=upper.value(),motor_enabled=motor.isChecked())
   self.snapshot();self.scene.add(obj,aid);self.refresh_all();self.select(obj.id)
 
  def edit_constraint(self,oid):
