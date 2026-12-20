@@ -126,3 +126,65 @@ def sweep_obb(a, b, displacement):
     if hit_normal is None or entry < -1e-9 or entry > 1.0 or exit_time < 0.0:
         return None
     return max(0.0, entry), hit_normal
+
+
+def _inside_obb(point, center, axes, half, tolerance=1e-6):
+    relative = [point[i] - center[i] for i in range(3)]
+    return all(abs(_dot(relative, axes[i])) <= half[i] + tolerance for i in range(3))
+
+
+def _corners(center, axes, half):
+    result = []
+    for sx in (-1.0, 1.0):
+        for sy in (-1.0, 1.0):
+            for sz in (-1.0, 1.0):
+                signs = (sx, sy, sz)
+                result.append([center[k] + sum(axes[i][k] * half[i] * signs[i] for i in range(3))
+                               for k in range(3)])
+    return result
+
+
+def obb_manifold(a, b, tolerance=1e-6):
+    """Return (normal A->B, penetration, contact_points).
+
+    SAT determines the exact overlap and normal. A clipped-feature approximation
+    gathers all corners lying inside the opposite OBB and close to the contact
+    plane. This gives stable multi-point patches for face/edge contacts without
+    introducing duplicate corner contacts.
+    """
+    contact = obb_contact(a, b)
+    if contact is None:
+        return None
+    normal, penetration, fallback = contact
+    aa, ba = rotation_axes(a.rotation), rotation_axes(b.rotation)
+    ah = [max(.01, float(v)) * .5 for v in a.size]
+    bh = [max(.01, float(v)) * .5 for v in b.size]
+    center_a, center_b = list(a.position), list(b.position)
+    # Mid-plane between the two support faces along the collision normal.
+    support_a = _support(center_a, aa, ah, normal)
+    support_b = _support(center_b, ba, bh, [-v for v in normal])
+    plane = [(support_a[i] + support_b[i]) * .5 for i in range(3)]
+    points = []
+    for point in _corners(center_a, aa, ah):
+        if _inside_obb(point, center_b, ba, bh):
+            if abs(_dot([point[i]-plane[i] for i in range(3)], normal)) <= penetration + tolerance:
+                points.append(point)
+    for point in _corners(center_b, ba, bh):
+        if _inside_obb(point, center_a, aa, ah):
+            if abs(_dot([point[i]-plane[i] for i in range(3)], normal)) <= penetration + tolerance:
+                points.append(point)
+    unique = []
+    for point in points:
+        if not any(math.dist(point, old) < 1e-5 for old in unique):
+            unique.append(point)
+    if not unique:
+        unique = [fallback]
+    # Keep a bounded patch; spread points across the face rather than clustering.
+    if len(unique) > 4:
+        chosen = [unique[0]]
+        while len(chosen) < 4:
+            candidate = max((p for p in unique if p not in chosen),
+                            key=lambda p: min(sum((p[i]-q[i])**2 for i in range(3)) for q in chosen))
+            chosen.append(candidate)
+        unique = chosen
+    return normal, penetration, unique
