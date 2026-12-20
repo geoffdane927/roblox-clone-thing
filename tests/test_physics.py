@@ -9,6 +9,18 @@ class PhysicsTests(unittest.TestCase):
   world=PhysicsWorld(scene)
   for _ in range(180):world.step(1/60)
   self.assertAlmostEqual(body.position[1],0.5,places=2);self.assertIn(body.id,world.grounded)
+ def test_ground_friction_reduces_horizontal_velocity(self):
+  scene=Scene();scene.add(SceneObject(name="Floor",position=[0,-1,0],size=[20,1,20],anchored=True))
+  body=scene.add(SceneObject(name="Slider",position=[0,0,0],size=[1,1,1],anchored=False,friction=.8))
+  world=PhysicsWorld(scene);world.set_velocity(body.id,[5,0,0]);world.step(1/60)
+  self.assertIn(body.id,world.grounded)
+  self.assertLess(world.velocity[body.id][0],5.)
+ def test_restitution_bounces_body_upward(self):
+  scene=Scene();scene.add(SceneObject(name="Floor",position=[0,-1,0],size=[20,1,20],anchored=True))
+  body=scene.add(SceneObject(name="Bouncer",position=[0,.5,0],size=[1,1,1],anchored=False,restitution=.5))
+  world=PhysicsWorld(scene);world.set_velocity(body.id,[0,-10,0]);world.step(.1)
+  self.assertGreater(world.velocity[body.id][1],0.)
+  self.assertGreaterEqual(body.position[1],-1e-6)
  def test_anchored_body_does_not_fall(self):
   scene=Scene();body=scene.add(SceneObject(position=[0,4,0],anchored=True));world=PhysicsWorld(scene)
   for _ in range(60):world.step(1/60)
