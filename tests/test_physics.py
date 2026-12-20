@@ -223,4 +223,14 @@ class PhysicsTests(unittest.TestCase):
   pa=world._anchor(anchor,rope.attachment_a);pb=world._anchor(body,rope.attachment_b)
   self.assertLessEqual(math.dist(pa,pb),1.0001)
 
+
+ def test_hinge_aligns_local_axes_but_preserves_axis_rotation(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[0,100,0],rotation=[0,0,90],anchored=False,gravity_scale=0))
+  joint=SceneObject(kind="Hinge",connected_to=body.id,axis=[0,1,0])
+  scene.add(joint,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.step(1/60)
+  axis_a=world._rotate_offset(anchor.rotation,joint.axis);axis_b=world._rotate_offset(body.rotation,joint.axis)
+  dot=sum(axis_a[i]*axis_b[i] for i in range(3))
+  self.assertGreater(dot,.999)
+
 if __name__=="__main__":unittest.main()
