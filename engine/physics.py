@@ -266,6 +266,7 @@ class PhysicsWorld:
                             vb[i]-=normal[i]*impulse*wb
                     correction=error
                 elif joint.kind=="Spring":
+                    if _>0:continue
                     error=distance-joint.length
                     va=self.velocity.setdefault(a.id,[0.,0.,0.]);vb=self.velocity.setdefault(b.id,[0.,0.,0.])
                     normal=[delta[i]/distance for i in range(3)]
