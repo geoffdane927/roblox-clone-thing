@@ -175,42 +175,44 @@ class PhysicsWorld:
         length=math.sqrt(sum(x*x for x in axis))
         if length<1e-9:return
         axis=[x/length for x in axis]
-        # A hinge permits angular motion only around its hinge axis.
-        for body in (a,b):
-            if self._inverse_mass(body)>0:
-                body_omega=self.angular_velocity.setdefault(body.id,[0.,0.,0.])
-                projection=sum(body_omega[i]*axis[i] for i in range(3))
-                for i in range(3):body_omega[i]=axis[i]*projection
-                alpha=self.angular_acceleration.get(body.id)
-                if alpha is not None:
-                    projection=sum(alpha[i]*axis[i] for i in range(3))
-                    self.angular_acceleration[body.id]=[axis[i]*projection for i in range(3)]
-        driven=b if self._inverse_mass(b)>0 else a
-        sign=1. if driven is b else -1.
-        if self._inverse_mass(driven)<=0:return
-        inertia=max(.001,driven.mass*(driven.size[0]**2+driven.size[1]**2)/12.)
-        omega=self.angular_velocity.setdefault(driven.id,[0.,0.,0.])
-        projection=sum(omega[i]*axis[i] for i in range(3))*sign
-        delta=0.
+        ia=self._inverse_angular_mass(a);ib=self._inverse_angular_mass(b);total=ia+ib
+        if total<=0:return
+        wa=self.angular_velocity.setdefault(a.id,[0.,0.,0.]) if ia else [0.,0.,0.]
+        wb=self.angular_velocity.setdefault(b.id,[0.,0.,0.]) if ib else [0.,0.,0.]
+        aa=self.angular_acceleration.get(a.id,[0.,0.,0.])
+        ab=self.angular_acceleration.get(b.id,[0.,0.,0.])
+        # Hinge motion is restricted to the configured axis on both endpoints.
+        pa=sum(wa[i]*axis[i] for i in range(3));pb=sum(wb[i]*axis[i] for i in range(3))
+        alpha_a=sum(aa[i]*axis[i] for i in range(3));alpha_b=sum(ab[i]*axis[i] for i in range(3))
+        for i in range(3):
+            if ia:wa[i]=axis[i]*pa;aa[i]=axis[i]*alpha_a
+            if ib:wb[i]=axis[i]*pb;ab[i]=axis[i]*alpha_b
+        relative=pb-pa
+        relative_alpha=alpha_b-alpha_a
+        impulse=0.
         if joint.motor_enabled:
             target=math.radians(joint.motor_speed)
-            delta=max(-joint.max_torque/inertia*dt,min(joint.max_torque/inertia*dt,target-projection))
-            for i in range(3):omega[i]+=axis[i]*delta*sign
-        alpha=self.angular_acceleration.get(driven.id,[0.,0.,0.])
-        alpha_projection=sum(alpha[i]*axis[i] for i in range(3))*sign
+            impulse=max(-joint.max_torque*dt,min(joint.max_torque*dt,(target-relative)/total))
+            for i in range(3):
+                if ia:wa[i]-=axis[i]*impulse*ia
+                if ib:wb[i]+=axis[i]*impulse*ib
         old_angle=self.joint_angles.get(joint.id,0.)
-        angle=old_angle+math.degrees((projection+delta)*dt+.5*alpha_projection*dt*dt)
-        angle=max(-1e9,min(1e9,angle))
-        self.joint_angles[joint.id]=angle
+        predicted=old_angle+math.degrees((relative+impulse*total)*dt+.5*relative_alpha*dt*dt)
+        predicted=max(-1e9,min(1e9,predicted))
+        self.joint_angles[joint.id]=predicted
         if joint.limits_enabled:
-            clamped=max(joint.lower_limit,min(joint.upper_limit,angle))
-            if clamped!=angle:
+            clamped=max(joint.lower_limit,min(joint.upper_limit,predicted))
+            if clamped!=predicted:
                 self.joint_angles[joint.id]=clamped
-                allowed=math.radians((clamped-old_angle)/max(dt,1e-9))*sign
-                current=sum(omega[i]*axis[i] for i in range(3))
+                desired=math.radians((clamped-old_angle)/max(dt,1e-9))
+                current=sum((wb[i]-wa[i])*axis[i] for i in range(3))
+                correction=(desired-current-.5*relative_alpha*dt)/total
                 for i in range(3):
-                    omega[i]+=axis[i]*(allowed-current)
-                    alpha[i]-=axis[i]*alpha_projection*sign
+                    if ia:wa[i]-=axis[i]*correction*ia
+                    if ib:wb[i]+=axis[i]*correction*ib
+                    # A hard angular stop cancels torque acceleration along its axis.
+                    if ia:aa[i]+=axis[i]*relative_alpha*ia/total
+                    if ib:ab[i]-=axis[i]*relative_alpha*ib/total
 
     @staticmethod
     def _inverse_angular_mass(obj):
