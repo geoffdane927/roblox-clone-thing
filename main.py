@@ -68,15 +68,24 @@ class Editor(QMainWindow):
   for old in ids:
    original=self.scene.objects[old];clone=SceneObject.from_dict(original.to_dict());clone.id=mapping[old]
    clone.parent_id=mapping.get(original.parent_id,original.parent_id)
-   if old==source.id:clone.name=original.name+" Copy";clone.position=[original.position[0]+2,original.position[1],original.position[2]]
+   if old==source.id:clone.name=(original.name+" Copy")[:256];clone.position=[original.position[0]+2,original.position[1],original.position[2]]
    self.scene.add(clone,clone.parent_id);created.append(clone)
   self.refresh_all();self.select(created[0].id)
  def refresh_all(self):
-  self._loading=True;self.tree.clear();root=self.scene.objects[self.scene.root_id];ri=QTreeWidgetItem([root.name,root.kind]);ri.setData(0,Qt.UserRole,root.id);self.tree.addTopLevelItem(ri)
-  def add(p,pid):
-   for o in self.scene.children(pid):
-    it=QTreeWidgetItem([o.name,o.kind]);it.setData(0,Qt.UserRole,o.id);p.addChild(it);add(it,o.id)
-  add(ri,root.id);ri.setExpanded(True);self._loading=False;self.refresh_view();self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id)
+  self._loading=True;self.tree.clear();root=self.scene.objects[self.scene.root_id]
+  ri=QTreeWidgetItem([root.name,root.kind]);ri.setData(0,Qt.UserRole,root.id);self.tree.addTopLevelItem(ri)
+  children={}
+  for obj in self.scene.objects.values():
+   if obj.id!=self.scene.root_id:children.setdefault(obj.parent_id,[]).append(obj)
+  stack=[(ri,root.id)]
+  while stack:
+   parent_item,parent_id=stack.pop()
+   rows=[]
+   for obj in children.get(parent_id,[]):
+    item=QTreeWidgetItem([obj.name,obj.kind]);item.setData(0,Qt.UserRole,obj.id);parent_item.addChild(item);rows.append((item,obj.id))
+   stack.extend(reversed(rows))
+  ri.setExpanded(True);self._loading=False;self.refresh_view()
+  self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id)
  def refresh_view(self):self.viewport.rebuild(self.scene)
  def select(self,oid):
   self.selected=oid;self.viewport.select(oid);self.update_properties();self.load_script()
@@ -105,10 +114,16 @@ class Editor(QMainWindow):
  def apply_properties(self,*_):
   o=self.scene.objects.get(self.selected)
   if not o or self._loading or self.playing:return
-  self.snapshot();o.name=self.fields["name"].text() or o.name
-  o.position=[self.fields[k].value() for k in ("x","y","z")];o.rotation=[self.fields[k].value() for k in ("rx","ry","rz")];o.size=[max(.02,self.fields[k].value()) for k in ("sx","sy","sz")]
-  o.mass=max(.001,self.fields["mass"].value());o.gravity_scale=self.fields["gravity_scale"].value();o.friction=max(0.,self.fields["friction"].value());o.restitution=min(1.,max(0.,self.fields["restitution"].value()));o.transparency=min(1.,max(0.,self.fields["transparency"].value()))
-  for k in ("anchored","can_collide","enabled"):setattr(o,k,self.fields[k].isChecked())
+  name=self.fields["name"].text().strip()[:256] or o.name
+  position=[self.fields[k].value() for k in ("x","y","z")]
+  rotation=[self.fields[k].value() for k in ("rx","ry","rz")]
+  size=[max(.02,self.fields[k].value()) for k in ("sx","sy","sz")]
+  numbers={"mass":max(.001,self.fields["mass"].value()),"gravity_scale":self.fields["gravity_scale"].value(),"friction":max(0.,self.fields["friction"].value()),"restitution":min(1.,max(0.,self.fields["restitution"].value())),"transparency":min(1.,max(0.,self.fields["transparency"].value()))}
+  flags={k:self.fields[k].isChecked() for k in ("anchored","can_collide","enabled")}
+  if (name==o.name and position==o.position and rotation==o.rotation and size==o.size and all(getattr(o,k)==v for k,v in numbers.items()) and all(getattr(o,k)==v for k,v in flags.items())):return
+  self.snapshot();o.name=name;o.position=position;o.rotation=rotation;o.size=size
+  for k,v in numbers.items():setattr(o,k,v)
+  for k,v in flags.items():setattr(o,k,v)
   self.refresh_all()
  def choose_color(self):
   o=self.scene.objects.get(self.selected)
@@ -150,8 +165,12 @@ class Editor(QMainWindow):
  def apply_script(self):
   o=self.scene.objects.get(self.selected)
   if o and o.kind=="Script" and not self.playing:
+   source=self.script.toPlainText()
+   if len(source)>2_000_000:
+    self.script.blockSignals(True);self.script.setPlainText(o.script);self.script.blockSignals(False)
+    self.write_log("Script rejected: maximum size is 2 MB.");return
    if not self._script_edit_snapshot:self.snapshot();self._script_edit_snapshot=True
-   o.script=self.script.toPlainText()
+   o.script=source
  def apply_trigger(self,value):
   o=self.scene.objects.get(self.selected)
   if o and o.kind=="Script" and not self.playing and o.run_on!=value:
