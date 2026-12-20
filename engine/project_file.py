@@ -9,6 +9,8 @@ MAX_PROJECT_BYTES=64*1024*1024
 MAX_ENTRIES=10000
 
 def save_project(path,scene):
+    script_count=sum(1 for obj in scene.objects.values() if obj.kind=="Script")
+    if 1+script_count>MAX_ENTRIES:raise ValueError("Project contains too many entries")
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
     payload={"format":FORMAT,"version":VERSION,"scene":scene.to_dict()}
     fd,tmp=tempfile.mkstemp(prefix=path.name,suffix=".tmp",dir=str(path.parent));os.close(fd)
