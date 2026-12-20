@@ -103,7 +103,7 @@ class SceneViewport(gl.GLViewWidget):
         self.first_person=False
         self.first_person_hidden_ids.clear()
         if self._scene is not None:
-            for oid,obj in self._scene.objects.items():
+            for oid,obj in list(self._scene.objects.items()):
                 item=self.meshes.get(oid)
                 if item is not None:item.setVisible(self._object_visible(obj))
         self.crosshair.hide()
@@ -178,7 +178,7 @@ class SceneViewport(gl.GLViewWidget):
         direction/=max(1e-12,np.linalg.norm(direction))
         origin=np.asarray(self._fp_position,dtype=float)
         nearest=None;nearest_t=float("inf")
-        for obj in list(self._list(scene.objects.values())):
+        for obj in list(list(self._scene.objects.values())):
             if (obj.kind not in ("Part","Sphere","SpawnLocation") or not obj.enabled
                     or obj.transparency>=1.0 or obj.id in self.first_person_hidden_ids):
                 continue
@@ -273,7 +273,7 @@ class SceneViewport(gl.GLViewWidget):
         # body) must never enter the render list. Drawing an alpha-zero mesh can
         # still write to the depth buffer, occluding the world from a camera
         # positioned inside that collider.
-        desired={o.id:o for o in scene.objects.values()
+        desired={o.id:o for o in list(scene.objects.values())
                  if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled
                  and o.transparency < 1.0}
         for object_id in list(self.meshes):
@@ -308,7 +308,7 @@ class SceneViewport(gl.GLViewWidget):
 
     def _sync_constraints(self,scene):
         kinds=("Hinge","Motor","BallSocket","Weld","Rope","Spring")
-        desired={o.id:o for o in scene.objects.values() if o.kind in kinds and o.enabled}
+        desired={o.id:o for o in list(scene.objects.values()) if o.kind in kinds and o.enabled}
         for oid in list(self.constraint_items):
             if oid not in desired:
                 self.removeItem(self.constraint_items.pop(oid))
@@ -370,7 +370,7 @@ class SceneViewport(gl.GLViewWidget):
     def follow(self,position):
         self.opts["center"]=QVector3D(float(position[0]),float(position[1]),float(position[2]))
         if self._scene is not None:
-            for oid,obj in self._scene.objects.items():
+            for oid,obj in list(self._scene.objects.items()):
                 item=self.meshes.get(oid)
                 if item is not None:item.setVisible(self._object_visible(obj))
             self._sync_constraints(self._scene)
