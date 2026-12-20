@@ -74,7 +74,7 @@ class ScriptRunner:
    while not run_event.wait(.016):
     now=time.monotonic();dt=min(.1,now-prev);prev=now
     for s,env in list(run_scripts.values()):
-     if self.scene.objects.get(s.id) is not s or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:run_scripts.pop(s.id,None);continue
+     if self.scene.objects.get(s.id) is not s or not s.enabled or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:run_scripts.pop(s.id,None);continue
      if s.run_on=="Update" and callable(env.get("update")):
       try:env["update"](dt)
       except Exception:self.output(traceback.format_exc());run_scripts.pop(s.id,None)
