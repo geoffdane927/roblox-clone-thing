@@ -114,6 +114,13 @@ class EditorSmokeTests(unittest.TestCase):
   self.assertIn("clicked target",self.editor.log.toPlainText())
   self.editor.stop_test()
 
+ def test_clicking_item_picks_it_up_and_q_drops_it(self):
+  item=self.editor.scene.objects[self.editor.selected];item.is_item=True;item.anchored=True
+  self.editor.start_test();self.editor.on_viewport_clicked(item.id)
+  self.assertEqual(self.editor.held_item_id,item.id);self.assertFalse(item.can_collide)
+  self.assertTrue(self.editor.drop_held_item());self.assertIsNone(self.editor.held_item_id)
+  self.assertTrue(item.can_collide);self.editor.stop_test()
+
  def test_mouse_yaw_changes_forward_movement_direction(self):
   self.editor.start_test();self.editor.viewport.camera_yaw=90.;self.editor.keys={"W"}
   self.editor.last_tick=__import__("time").monotonic()-.05;self.editor._tick_impl()
