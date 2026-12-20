@@ -19,7 +19,7 @@ python -m unittest discover -s tests -v
 
 ## Editor features
 
-- 3D perspective viewport with grid, orbit, pan and zoom.
+- Grid-free 3D perspective editor viewport with orbit, pan and zoom.
 - Parts, spheres, spawn locations, Explorer hierarchy and object properties.
 - Recursive duplication of objects and child scripts.
 - Parent-object script model: a Script's parent is exposed as `Main`.
@@ -27,14 +27,14 @@ python -m unittest discover -s tests -v
 - Undo/redo and single-file `.rbxpy` project save/load.
 - Explorer context menu for inserting, duplicating and deleting objects.
 - Script triggers: **Start**, **Touched**, **Clicked**, **Update**, **Manual**, and **KeyPressed**.
-- **Test** starts a temporary Play session with a simple assembled character. Use WASD to move and Space to jump. Jump input has a short buffer and coyote-time window to make landing and ledge jumps more forgiving. The camera follows the player. Stop restores the edit scene and discards Play-session changes.
+- **Test** starts a temporary Play session with a first-person camera, mouse look, camera-relative WASD movement and Space to jump. Esc releases the mouse; click the viewport to recapture it. Jump input has a short buffer and coyote-time window. Stop restores the edit scene and discards Play-session changes.
 - Position-based Verlet integration with acceleration, gravity, mass-aware forces and impulses, continuous swept oriented-box (OBB) collision detection, SAT contact normals and penetration depths, friction, restitution and grounded detection.
 - Constraint editor: create and configure **hinges, motorized hinges, ball sockets, weld-style links, ropes and springs** between two physical parts. Select a part and use **Joint / Rope…**; choose the second endpoint and constraint settings. Double-click a constraint in Explorer to edit it; a rope can be changed into a spring without deleting it.
 - Constraint guides are drawn in the 3D viewport; springs are displayed as coils, ropes as lines, and hinge/motor axes as markers.
 - Iterative inverse-mass constraint solving, slack/tension-only ropes, compliant spring stiffness and damping, hinge-axis motor drive, torque caps and optional angular limits. Dynamic-vs-dynamic contacts receive iterative OBB contact patches (up to four points), inverse-inertia angular impulses, restitution and Coulomb friction; off-centre impacts can spin and tip bodies. Asymmetric bodies also include torque-free gyroscopic precession using world-space inertia tensors.
-- Test menu with live render-distance, lighting, grid and frame-rate settings; load a saved `.rbxpy` game directly into Test mode.
+- Test menu with live render-distance, lighting and frame-rate settings; load a saved `.rbxpy` game directly into Test mode.
 
-## Script API
+See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for installation, controls, scripting and troubleshooting.\n\n## Script API
 
 A script is parented to the object it controls:
 
