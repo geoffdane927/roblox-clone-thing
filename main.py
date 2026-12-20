@@ -286,7 +286,7 @@ class Editor(QMainWindow):
   self._loading=True;self.tree.clear();root=self.scene.objects[self.scene.root_id]
   ri=QTreeWidgetItem([root.name,root.kind]);ri.setData(0,Qt.UserRole,root.id);self.tree.addTopLevelItem(ri)
   children={}
-  for obj in self.scene.objects.values():
+  for obj in list(self.scene.objects.values()):
    if obj.id!=self.scene.root_id:children.setdefault(obj.parent_id,[]).append(obj)
   stack=[(ri,root.id)]
   while stack:
@@ -307,7 +307,7 @@ class Editor(QMainWindow):
    stack.extend(item.child(i) for i in range(item.childCount()))
   if self.selected in self.scene.objects:self.update_properties()
   if self.playing and hasattr(self,"physics"):
-   self.moving_ids=[o.id for o in self.scene.objects.values() if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled and not o.anchored]
+   self.moving_ids=[o.id for o in list(self.scene.objects.values()) if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled and not o.anchored]
    self.moving_ids.extend(part.id for part,_ in getattr(self,"character_parts",[]))
  def select(self,oid):
   self.selected=oid;self.viewport.select(oid);self.update_properties();self.load_script()
@@ -419,9 +419,9 @@ class Editor(QMainWindow):
   else:self.start_test()
  def start_test(self):
   self.play_snapshot=copy.deepcopy(self.scene.to_dict())
-  spawn=next((o for o in self.scene.objects.values() if o.kind=="SpawnLocation" and o.enabled),None);base=spawn.position[:] if spawn else [0.,0.,0.]
+  spawn=next((o for o in list(self.scene.objects.values()) if o.kind=="SpawnLocation" and o.enabled),None);base=spawn.position[:] if spawn else [0.,0.,0.]
   support_top=base[1]
-  for surface in self.scene.objects.values():
+  for surface in list(self.scene.objects.values()):
    if surface.kind not in ("Part","Sphere","SpawnLocation") or not surface.enabled or not surface.can_collide or not surface.anchored:continue
    if abs(surface.position[0]-base[0])<=(surface.size[0]+1.2)/2 and abs(surface.position[2]-base[2])<=(surface.size[2]+1.2)/2:
     support_top=max(support_top,surface.position[1]+surface.size[1]/2)
@@ -439,7 +439,7 @@ class Editor(QMainWindow):
   # down -Z, which can leave all placed parts behind the player.
   character_ids={part.id for part,_ in self.character_parts}|{self.player_id}
   candidates=[]
-  for obj in self.scene.objects.values():
+  for obj in list(self.scene.objects.values()):
    if obj.id in character_ids or obj.kind not in ("Part","Sphere","SpawnLocation") or not obj.enabled or obj.transparency>=1.0:continue
    dx=obj.position[0]-self.player.position[0];dy=obj.position[1]-(self.player.position[1]+1.15);dz=obj.position[2]-self.player.position[2]
    horizontal=(dx*dx+dz*dz)**.5
