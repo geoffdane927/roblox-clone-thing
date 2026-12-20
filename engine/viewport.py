@@ -148,6 +148,7 @@ class SceneViewport(gl.GLViewWidget):
             for oid,obj in self._scene.objects.items():
                 item=self.meshes.get(oid)
                 if item is not None:item.setVisible(obj.enabled and self._within_render_distance(obj))
+            self._sync_constraints(self._scene)
         self.update()
     def select(self,object_id):
         previous=self.selected
