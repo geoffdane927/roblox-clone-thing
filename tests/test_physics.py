@@ -50,6 +50,7 @@ class PhysicsTests(unittest.TestCase):
  def test_velocity_validation(self):
   world=PhysicsWorld(Scene())
   with self.assertRaises(ValueError):world.set_velocity("missing",[1,2])
+  with self.assertRaises(ValueError):world.set_velocity([], [1,2,3])
   with self.assertRaises(ValueError):world.set_velocity("missing",[1,float("inf"),3])
   with self.assertRaises(ValueError):world.set_velocity("missing",None)
  def test_removed_body_state_is_pruned(self):
