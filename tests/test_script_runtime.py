@@ -43,4 +43,5 @@ class ScriptRuntimeTests(unittest.TestCase):
   with self.assertRaises(ValueError):proxy.Name="  "
   proxy.Mass=-10;proxy.Restitution=4;proxy.Transparency=-1
   self.assertEqual(self.parent.mass,.001);self.assertEqual(self.parent.restitution,1.);self.assertEqual(self.parent.transparency,0.)
+  proxy.Friction=-4;self.assertEqual(self.parent.friction,0.)
 if __name__=="__main__":unittest.main()
