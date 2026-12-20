@@ -22,7 +22,7 @@ python -m unittest discover -s tests -v
 - Grid-free 3D perspective editor viewport with orbit, pan and zoom.
 - Parts, spheres, spawn locations, Explorer hierarchy and object properties.
 - Recursive duplication of objects and child scripts.
-- Parent-object script model: a Script's parent is exposed as `Main`.
+- Parent-object script model: a Script's parent is exposed as `Main`. Runtime API: `workspace.SpawnPart`, `SpawnSphere`, `SpawnNPC`, `SpawnProjectile` / `SpawnInDirection`, `FindFirstChild`, `FindAll`, `GetChildren`, `GetPartsInRadius`, and `Destroy`. Objects expose `Health`, `TakeDamage`, `Heal`, `ApplyForce`, `ApplyImpulse`, `SetVelocity`, and `Destroy`. NPCs have health/death events; projectiles damage NPCs on physics contact.
 - Properties for transforms, size, color, transparency, anchoring, collision, mass, gravity scale, friction and restitution.
 - Undo/redo and single-file `.rbxpy` project save/load.
 - Explorer context menu for inserting, duplicating and deleting objects.
