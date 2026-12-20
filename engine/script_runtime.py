@@ -176,19 +176,24 @@ class ScriptRunner:
   def boolean(value,label):
    if not isinstance(value,bool):raise ValueError(label+" must be True or False")
    return value
+  def ensure_room():
+   if len(self.scene.objects)>=50000:raise RuntimeError("Runtime scene object limit (50,000) reached")
   def spawn_part(position=(0,5,0),size=(1,1,1),color=(.7,.7,.8),anchored=False,can_collide=True,name="Part"):
+   ensure_room()
    obj=SceneObject(name=str(name)[:256] or "Part",kind="Part",position=vector3(position),size=vector3(size),color=[min(1.,max(0.,v)) for v in vector3(color)],anchored=boolean(anchored,"Anchored"),can_collide=boolean(can_collide,"CanCollide"))
    self.scene.add(obj);self.changed();self.dispatch("Spawned");return proxy(obj)
   workspace.SpawnPart=spawn_part
   def spawn_sphere(position=(0,5,0),radius=.5,color=(.8,.6,.2),anchored=False):
    radius=float(radius)
    if not math.isfinite(radius) or radius<=0:raise ValueError("Sphere radius must be positive and finite")
+   ensure_room()
    obj=SceneObject(name="Sphere",kind="Sphere",position=vector3(position),size=[radius*2]*3,color=[min(1.,max(0.,v)) for v in vector3(color)],anchored=boolean(anchored,"Anchored"))
    self.scene.add(obj);self.changed();self.dispatch("Spawned");return proxy(obj)
   workspace.SpawnSphere=spawn_sphere
   def spawn_npc(position=(0,3,0),health=100,size=(1,2,1),name="NPC"):
    hp=float(health)
    if not math.isfinite(hp) or hp<=0:raise ValueError("NPC health must be positive and finite")
+   ensure_room()
    obj=SceneObject(name=str(name)[:256] or "NPC",kind="Part",position=vector3(position),size=vector3(size),color=[.8,.25,.25],anchored=False,mass=70,is_npc=True,health=hp,max_health=hp)
    self.scene.add(obj);self.changed();self.dispatch("Spawned",obj.id);return proxy(obj)
   workspace.SpawnNPC=spawn_npc
@@ -199,6 +204,7 @@ class ScriptRunner:
    if not all(math.isfinite(v) for v in (speed,damage,radius)) or speed<0 or damage<0 or radius<=0:raise ValueError("Projectile settings must be finite and valid")
    pos=[pos[i]+direction[i]/length*(radius+.7) for i in range(3)]
    owner=next((item for item in list(self.scene.objects.values()) if item.name=="Player" and item.enabled),parent)
+   ensure_room()
    obj=SceneObject(name="Projectile",kind="Sphere",position=pos,size=[radius*2]*3,color=[1.,.75,.15],anchored=False,can_collide=True,friction=0.,restitution=.1,is_projectile=True,damage=damage,owner_id=owner.id)
    self.scene.add(obj);self.changed()
    if self.physics:self.physics.set_velocity(obj.id,[v/length*speed for v in direction])
