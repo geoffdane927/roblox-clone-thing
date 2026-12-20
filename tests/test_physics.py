@@ -217,6 +217,7 @@ class PhysicsTests(unittest.TestCase):
   b=scene.add(SceneObject(position=[1.5,100,0],anchored=False,gravity_scale=0))
   world=PhysicsWorld(scene,gravity=(0,0,0));world.step(1/60)
   self.assertGreaterEqual(abs(a.position[0]-b.position[0]),1.999)
+  self.assertIn(frozenset((a.id,b.id)),world.contacts)
  def test_rope_anchor_offsets_rotate_with_parts(self):
   scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],rotation=[0,0,90],anchored=True))
   body=scene.add(SceneObject(position=[10,101,0],anchored=False,gravity_scale=0))
@@ -282,5 +283,13 @@ class PhysicsTests(unittest.TestCase):
   self.assertLess(a.rotation[1],0.)
   self.assertGreater(b.rotation[1],0.)
   self.assertAlmostEqual(world.joint_angles[joint.id],9.,places=4)
+
+
+ def test_static_dynamic_contact_is_reported(self):
+  scene=Scene();floor=scene.add(SceneObject(position=[0,-1,0],size=[20,1,20],anchored=True))
+  body=scene.add(SceneObject(position=[0,.5,0],anchored=False))
+  world=PhysicsWorld(scene)
+  for _ in range(5):world.step(1/60)
+  self.assertIn(frozenset((floor.id,body.id)),world.contacts)
 
 if __name__=="__main__":unittest.main()
