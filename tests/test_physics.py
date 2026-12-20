@@ -72,4 +72,35 @@ class PhysicsTests(unittest.TestCase):
   body=scene.add(SceneObject(name="Fast",position=[0,0,0],size=[.2,.2,.2],anchored=False,gravity_scale=0))
   world=PhysicsWorld(scene);world.set_velocity(body.id,[10000,0,0]);world.step(.1)
   self.assertLessEqual(body.position[0],1.951)
+
+ def test_position_verlet_integrates_constant_acceleration(self):
+  scene=Scene();body=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0))
+  world=PhysicsWorld(scene,gravity=(0,-10,0));world.step(.1)
+  self.assertAlmostEqual(body.position[1],99.95,places=6)
+  self.assertAlmostEqual(world.velocity[body.id][1],-1.,places=6)
+ def test_position_verlet_handles_variable_frame_steps(self):
+  scene=Scene();body=scene.add(SceneObject(position=[0,10,0],anchored=False,gravity_scale=0))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(body.id,[5,0,0])
+  world.step(.05);world.step(.1)
+  self.assertAlmostEqual(body.position[0],.75,places=5)
+  self.assertAlmostEqual(world.velocity[body.id][0],5.,places=5)
+ def test_force_uses_mass_and_is_consumed_after_step(self):
+  scene=Scene();body=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0,mass=2))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.apply_force(body.id,[10,0,0]);world.step(.1)
+  self.assertAlmostEqual(body.position[0],.025,places=6)
+  self.assertAlmostEqual(world.velocity[body.id][0],.5,places=6)
+  world.step(.1)
+  self.assertAlmostEqual(body.position[0],.075,places=6)
+ def test_impulse_uses_mass(self):
+  scene=Scene();body=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0,mass=4))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.apply_impulse(body.id,[8,0,0]);world.step(.1)
+  self.assertAlmostEqual(world.velocity[body.id][0],2.,places=6)
+ def test_force_validation_and_inactive_state_cleanup(self):
+  scene=Scene();body=scene.add(SceneObject(anchored=False));world=PhysicsWorld(scene)
+  with self.assertRaises(ValueError):world.apply_force(body.id,[1,float("nan"),0])
+  world.apply_force(body.id,[1,0,0]);world.step(.01)
+  self.assertNotIn(body.id,world.forces)
+  scene.remove(body.id);world.step(.01)
+  self.assertNotIn(body.id,world.previous_position)
+
 if __name__=="__main__":unittest.main()
