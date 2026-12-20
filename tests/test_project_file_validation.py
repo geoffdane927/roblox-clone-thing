@@ -21,6 +21,14 @@ class ProjectFileValidationTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"new.rbxpy";self.make_zip(p,{"format":FORMAT,"version":999,"scene":{}})
    with self.assertRaises(ValueError):load_project(p)
+ def test_failed_save_preserves_existing_project(self):
+  scene=Scene()
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d)/"existing.rbxpy";p.write_bytes(b"keep-this-file")
+   with patch("engine.project_file.MAX_PROJECT_BYTES",1):
+    with self.assertRaises(ValueError):save_project(p,scene)
+   self.assertEqual(p.read_bytes(),b"keep-this-file")
+   self.assertEqual(list(Path(d).glob("*.tmp")),[])
  def test_save_rejects_too_many_archive_entries(self):
   scene=Scene()
   scene.add(SceneObject(name="One",kind="Script"))
