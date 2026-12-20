@@ -150,14 +150,17 @@ class Editor(QMainWindow):
   limits=QCheckBox("Enable hinge angle limits")
   lower=QDoubleSpinBox();lower.setRange(-36000,36000);lower.setValue(-90.)
   upper=QDoubleSpinBox();upper.setRange(-36000,36000);upper.setValue(90.)
-  motor=QCheckBox("Enable motor drive");motor.setChecked(True)
+  motor=QCheckBox("Enable motor drive");motor.setChecked(kind.currentData()=="Motor")
   for label,widget in [("Constraint type",kind),("Part A",first),("Part B",second),("Rope / spring rest length",length),("Spring stiffness",stiffness),("Spring damping",damping),("Motor speed (degrees/sec)",speed),("Maximum motor torque",torque),("Hinge axis",axis),("Angle limits",limits),("Lower angle",lower),("Upper angle",upper),("Motor drive",motor)]:form.addRow(label,widget)
   def update_fields():
    k=kind.currentData()
    length.setEnabled(k in ("Rope","Spring"));stiffness.setEnabled(k=="Spring");damping.setEnabled(k=="Spring")
    speed.setEnabled(k in ("Hinge","Motor"));torque.setEnabled(k in ("Hinge","Motor"));axis.setEnabled(k in ("Hinge","Motor"))
    limits.setEnabled(k in ("Hinge","Motor"));lower.setEnabled(k in ("Hinge","Motor") and limits.isChecked());upper.setEnabled(k in ("Hinge","Motor") and limits.isChecked());motor.setEnabled(k in ("Hinge","Motor"))
-  kind.currentIndexChanged.connect(update_fields);limits.toggled.connect(update_fields);update_fields()
+  def kind_changed():
+   if kind.currentData()=="Motor":motor.setChecked(True)
+   update_fields()
+  kind.currentIndexChanged.connect(kind_changed);limits.toggled.connect(update_fields);update_fields()
   buttons=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
   if dialog.exec()!=QDialog.Accepted:return
   aid=first.currentData();bid=second.currentData()
@@ -197,7 +200,10 @@ class Editor(QMainWindow):
    k=kind.currentData();length.setEnabled(k in ("Rope","Spring"));stiffness.setEnabled(k=="Spring");damping.setEnabled(k=="Spring")
    speed.setEnabled(k in ("Hinge","Motor"));torque.setEnabled(k in ("Hinge","Motor"));axis.setEnabled(k in ("Hinge","Motor"))
    limits.setEnabled(k in ("Hinge","Motor"));lower.setEnabled(k in ("Hinge","Motor") and limits.isChecked());upper.setEnabled(k in ("Hinge","Motor") and limits.isChecked());motor.setEnabled(k in ("Hinge","Motor"))
-  kind.currentIndexChanged.connect(update_fields);limits.toggled.connect(update_fields);update_fields()
+  def kind_changed():
+   if kind.currentData()=="Motor" and not motor.isChecked():motor.setChecked(True)
+   update_fields()
+  kind.currentIndexChanged.connect(kind_changed);limits.toggled.connect(update_fields);update_fields()
   buttons=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
   if dialog.exec()!=QDialog.Accepted:return
   bid=target.currentData()
