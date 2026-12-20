@@ -30,7 +30,7 @@ Press **Test** to run the current scene. The camera switches to first person and
 
 | Input | Action |
 |---|---|
-| W / A / S / D | Move relative to camera direction |
+| W / A / S / D | Move relative to camera direction |\n| Shift | Sprint |
 | Mouse | Look around |
 | Space | Jump |
 | Esc | Release the mouse |
