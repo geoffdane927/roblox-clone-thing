@@ -25,6 +25,7 @@ class PhysicsWorld:
         self.grounded = set()
         self.previous_position = {}
         self.previous_dt = {}
+        self.last_position = {}
         self._reported_velocity = {}
         self.forces = {}
 
@@ -131,7 +132,7 @@ class PhysicsWorld:
 
     def _prune_inactive(self, active_ids):
         for mapping in (self.velocity, self.previous_position, self.previous_dt,
-                        self._reported_velocity, self.forces):
+                        self.last_position, self._reported_velocity, self.forces):
             for oid in list(mapping):
                 if oid not in active_ids:
                     mapping.pop(oid, None)
@@ -166,6 +167,11 @@ class PhysicsWorld:
                 previous = self.previous_position.get(
                     oid, [current[i] - requested[i] * last_dt for i in range(3)]
                 )
+                # A script/editor teleport must not be mistaken for a huge Verlet
+                # velocity. Rebase the previous position while preserving velocity.
+                last_integrated = self.last_position.get(oid)
+                if last_integrated is not None and any(abs(current[i] - last_integrated[i]) > 1e-6 for i in range(3)):
+                    previous = [current[i] - requested[i] * last_dt for i in range(3)]
                 # Direct writes to velocity (used by the character controller) are
                 # treated as an explicit velocity change, not stale Verlet state.
                 if any(abs(requested[i] - reported[i]) > 1e-8 for i in range(3)):
@@ -209,6 +215,7 @@ class PhysicsWorld:
                 obj.position = [max(-self.MAX_POSITION, min(self.MAX_POSITION, x)) for x in obj.position]
                 self.previous_position[oid] = [obj.position[i] - v1[i] * sub for i in range(3)]
                 self.previous_dt[oid] = sub
+                self.last_position[oid] = obj.position[:]
                 self.velocity[oid] = [max(-self.MAX_SPEED, min(self.MAX_SPEED, x)) for x in v1]
                 self._reported_velocity[oid] = self.velocity[oid][:]
         # Forces are one-step accumulators, not permanent accelerations.
