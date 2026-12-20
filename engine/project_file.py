@@ -33,14 +33,20 @@ def load_project(path):
         if "project.json" not in names:raise ValueError("Not a PyStudio project: project.json is missing")
         total=sum(i.file_size for i in infos)
         if total>MAX_PROJECT_BYTES:raise ValueError("Uncompressed project exceeds 64 MB")
-        raw=json.loads(z.read("project.json").decode("utf-8"))
+        manifest_info=z.getinfo("project.json")
+        if manifest_info.file_size>MAX_PROJECT_BYTES:raise ValueError("Project manifest is too large")
+        try: raw=json.loads(z.read("project.json").decode("utf-8"))
+        except (UnicodeDecodeError,json.JSONDecodeError,RecursionError) as exc: raise ValueError("Project manifest is invalid") from exc
         if not isinstance(raw,dict) or raw.get("format")!=FORMAT:raise ValueError("Unsupported project format")
-        if raw.get("version",1)>VERSION:raise ValueError("Project was saved by a newer PyStudio version")
+        version=raw.get("version",1)
+        if isinstance(version,bool) or not isinstance(version,int) or version<1:raise ValueError("Invalid project version")
+        if version>VERSION:raise ValueError("Project was saved by a newer PyStudio version")
         scene=Scene.from_dict(raw.get("scene",{}))
         for obj in scene.objects.values():
             name="scripts/"+obj.id+".py"
             if obj.kind=="Script" and name in names:
                 info=z.getinfo(name)
                 if info.file_size>2_000_000:raise ValueError("Script exceeds 2 MB")
-                obj.script=z.read(name).decode("utf-8")
+                try: obj.script=z.read(name).decode("utf-8")
+                except (UnicodeDecodeError,RuntimeError,zipfile.BadZipFile) as exc: raise ValueError("Script file is corrupt or not UTF-8") from exc
         return scene
