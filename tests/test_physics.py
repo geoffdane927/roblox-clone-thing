@@ -111,4 +111,17 @@ class PhysicsTests(unittest.TestCase):
   self.assertAlmostEqual(body.position[0],50.1,places=5)
   self.assertAlmostEqual(world.velocity[body.id][0],1.,places=5)
 
+
+ def test_force_is_applied_across_every_substep(self):
+  scene=Scene();body=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0,mass=2))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(body.id,[100,0,0])
+  world.apply_force(body.id,[10,0,0]);world.step(.1)
+  self.assertAlmostEqual(body.position[0],10.025,places=4)
+  self.assertAlmostEqual(world.velocity[body.id][0],100.5,places=4)
+ def test_teleport_history_is_pruned_when_body_is_removed(self):
+  scene=Scene();body=scene.add(SceneObject(anchored=False));world=PhysicsWorld(scene,gravity=(0,0,0))
+  world.step(.01);self.assertIn(body.id,world.last_position)
+  scene.remove(body.id);world.step(.01)
+  self.assertNotIn(body.id,world.last_position)
+
 if __name__=="__main__":unittest.main()
