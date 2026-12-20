@@ -167,6 +167,15 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.runner.run();self.runner.dispatch("Manual",self.parent.id)
   self.assertTrue(any("spawned event" in line for line in self.output))
 
+ def test_vector3_supports_arithmetic_and_unit_vectors(self):
+  self.add_script("Manual","""def on_manual():
+ v = Vector3(1, 2, 3)
+ result = v + Vector3(1, 1, 1)
+ print('vector:', result.x, result.Magnitude, result.Unit.z)
+ """)
+  self.runner.run();self.runner.dispatch("Manual",self.parent.id)
+  self.assertTrue(any("vector: 2.0 5.385164807134504 0.7427813527082074" in line for line in self.output))
+
  def test_proxy_exposes_customizable_constraint_properties(self):
   body=self.scene.add(SceneObject(name="DoorBody"))
   joint=self.scene.add(SceneObject(name="Spring",kind="Spring",connected_to=body.id),self.parent.id)
