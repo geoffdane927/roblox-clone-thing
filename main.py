@@ -5,7 +5,7 @@ from PySide6.QtWidgets import *
 from engine.scene import Scene,SceneObject,uid
 from engine.project_file import save_project,load_project
 from engine.viewport import SceneViewport
-from engine.script_runtime import ScriptRunner,ObjectProxy
+from engine.script_runtime import ScriptRunner,ObjectProxy,Vector3
 from engine.physics import PhysicsWorld
 
 class Editor(QMainWindow):
@@ -482,6 +482,9 @@ class Editor(QMainWindow):
    self.jump_buffer=0.;self.coyote_timer=0.
    self.write_log("Player respawned: fell below the safety boundary.")
   self.camera_yaw=self.viewport.camera_yaw;self.camera_pitch=self.viewport.camera_pitch
+  yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
+  self.runner.game_state.CameraPosition=Vector3(p.position[0],p.position[1]+1.15,p.position[2])
+  self.runner.game_state.CameraDirection=Vector3(math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch))
   vel=self.physics.velocity.setdefault(p.id,[0.,0.,0.]);speed=14. if "SHIFT" in self.keys else 8.
   move_x=("D" in self.keys)-("A" in self.keys);move_z=("S" in self.keys)-("W" in self.keys)
   length=(move_x*move_x+move_z*move_z)**.5
