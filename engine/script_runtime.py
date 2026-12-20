@@ -7,7 +7,7 @@ class Vector3(SimpleNamespace):
 class ObjectProxy:
  def __init__(self,obj,changed):object.__setattr__(self,"_obj",obj);object.__setattr__(self,"_changed",changed)
  def __getattr__(self,k):
-  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Enabled":"enabled"}
+  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled"}
   if k in v:return Vector3(*getattr(o,v[k]))
   if k in p:return getattr(o,p[k])
   raise AttributeError(k)
@@ -29,7 +29,7 @@ class ObjectProxy:
    else:
     number=float(val)
     if not math.isfinite(number):raise ValueError(k+" must be finite")
-    limits={"Mass":(.001,1e9),"GravityScale":(-1000.,1000.),"Transparency":(0.,1.)}
+    limits={"Mass":(.001,1e9),"GravityScale":(-1000.,1000.),"Transparency":(0.,1.),"Restitution":(0.,1.)}
     if k in limits:number=min(limits[k][1],max(limits[k][0],number))
     elif k=="Friction":number=max(0.,number)
     setattr(o,p[k],number)
