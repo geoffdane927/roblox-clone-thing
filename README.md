@@ -29,7 +29,8 @@ python -m unittest discover -s tests -v
 - Script triggers: **Start**, **Touched**, **Clicked**, **Update**, **Manual**, and **KeyPressed**.
 - **Test** starts a temporary Play session with a simple assembled character. Use WASD to move and Space to jump. Jump input has a short buffer and coyote-time window to make landing and ledge jumps more forgiving. The camera follows the player. Stop restores the edit scene and discards Play-session changes.
 - Position-based Verlet integration with acceleration, gravity, mass-aware forces and impulses, substeps, swept axis-aligned collisions, friction, restitution and grounded detection.
-- Constraint editor: create and configure **hinges, motorized hinges, ball sockets, weld-style links, ropes and springs** between two physical parts. Double-click a constraint in Explorer to edit it; a rope can be changed into a spring.
+- Constraint editor: create and configure **hinges, motorized hinges, ball sockets, weld-style links, ropes and springs** between two physical parts. Select a part and use **Joint / Rope…**; choose the second endpoint and constraint settings. Double-click a constraint in Explorer to edit it; a rope can be changed into a spring without deleting it.
+- Constraint guides are drawn in the 3D viewport; springs are displayed as coils, ropes as lines, and hinge/motor axes as markers.
 - Iterative inverse-mass constraint solving, slack/tension-only ropes, compliant spring stiffness and damping, hinge-axis motor drive, torque caps and optional angular limits. Dynamic-vs-dynamic contacts receive iterative separation, restitution and tangential friction.
 - Test menu with live render-distance, lighting, grid and frame-rate settings; load a saved `.rbxpy` game directly into Test mode.
 
