@@ -13,8 +13,8 @@ class Editor(QMainWindow):
  script_output=Signal(str)
  def __init__(self):
   super().__init__();self.setWindowTitle("PyStudio — Python Game Studio");self.resize(1500,940)
-  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False
-  self.viewport=SceneViewport();self.setCentralWidget(self.viewport)
+  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False;self.spawn_default_ground=False
+  self.viewport=SceneViewport();self.viewport.object_clicked.connect(self.on_viewport_clicked);self.setCentralWidget(self.viewport)
   self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts();self.build_test_menu()
   self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
   self.runner=ScriptRunner(self.scene,self.scene_changed.emit,self.script_output.emit)
@@ -25,9 +25,20 @@ class Editor(QMainWindow):
  def build_test_menu(self):
   self.test_menu=self.menuBar().addMenu("Test")
   self.graphics_action=QAction("Graphics Settings…",self);self.graphics_action.setShortcut(Qt.Key_F1);self.graphics_action.triggered.connect(self.show_graphics_settings);self.test_menu.addAction(self.graphics_action)
+  self.ground_action=QAction("Spawn default ground on Play",self);self.ground_action.setCheckable(True);self.ground_action.setChecked(False);self.ground_action.toggled.connect(self.set_default_ground);self.test_menu.addAction(self.ground_action)
   self.load_game_action=QAction("Load Game from File…",self);self.load_game_action.triggered.connect(self.load_game_file);self.test_menu.addAction(self.load_game_action)
   self.test_menu.addSeparator();self.menu_stop_action=QAction("Stop Test",self);self.menu_stop_action.triggered.connect(self.stop_test);self.test_menu.addAction(self.menu_stop_action)
-  self.test_menu.setEnabled(False)
+  self.graphics_action.setEnabled(False)
+  self.menu_stop_action.setEnabled(False)
+
+ def set_default_ground(self,enabled):
+  self.spawn_default_ground=bool(enabled)
+
+ def on_viewport_clicked(self,object_id):
+  if not self.playing:return
+  obj=self.scene.objects.get(object_id)
+  if obj is not None and obj.kind in ("Part","Sphere","SpawnLocation") and obj.enabled:
+   self.runner.dispatch("Clicked",object_id)
 
  def show_graphics_settings(self):
   if not self.playing:return
@@ -385,20 +396,23 @@ class Editor(QMainWindow):
    if surface.kind not in ("Part","Sphere","SpawnLocation") or not surface.enabled or not surface.can_collide or not surface.anchored:continue
    if abs(surface.position[0]-base[0])<=(surface.size[0]+1.2)/2 and abs(surface.position[2]-base[2])<=(surface.size[2]+1.2)/2:
     support_top=max(support_top,surface.position[1]+surface.size[1]/2)
-  self.floor=SceneObject(name="PlayFloor",kind="Part",position=[base[0],base[1]-.5,base[2]],size=[100,1,100],color=[.28,.31,.36],anchored=True);self.scene.add(self.floor)
-  self.player=SceneObject(name="Player",kind="Part",position=[base[0],support_top+1.31,base[2]],size=[1.2,2.6,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=0.,transparency=1.)
+  self.floor=None
+  if self.spawn_default_ground:
+   self.floor=SceneObject(name="PlayFloor",kind="Part",position=[base[0],base[1]-.5,base[2]],size=[100,1,100],color=[.28,.31,.36],anchored=True)
+   self.scene.add(self.floor)
+  self.player=(name="Player",kind="Part",position=[base[0],support_top+1.31,base[2]],size=[1.2,2.6,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=0.,transparency=1.)
   self.scene.add(self.player);self.player_id=self.player.id;self.character_parts=[]
   for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
    part=SceneObject(name=name,kind=kind,position=[self.player.position[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
   self.physics=PhysicsWorld(self.scene);self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.;self.camera_yaw=0.;self.camera_pitch=0.
   self.runner.scene=self.scene;self.playing=True;self.runner.run();self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
-  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.test_menu.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.viewport.enter_first_person();self.statusBar().showMessage("First-person Test — WASD move, mouse look, Space jump, Esc releases mouse; F1 opens graphics settings")
+  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.graphics_action.setEnabled(True);self.menu_stop_action.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.viewport.enter_first_person();self.statusBar().showMessage("First-person Test — WASD move, mouse look, Space jump, Esc releases mouse; F1 opens graphics settings")
   self.refresh_all();self.viewport.setFocus()
  def stop_test(self):
   if not self.playing:return
   self.timer.stop();self.runner.stop();self.scene=Scene.from_dict(self.play_snapshot);self.runner.scene=self.scene;self.playing=False;self.keys=set();self.viewport.exit_first_person();self.script.setReadOnly(False)
-  self.test_action.setText("▶ Test");self.stop_action.setEnabled(False);self.test_menu.setEnabled(False);self.refresh_all();self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id);self.statusBar().showMessage("Edit mode")
+  self.test_action.setText("▶ Test");self.stop_action.setEnabled(False);self.graphics_action.setEnabled(False);self.menu_stop_action.setEnabled(False);self.refresh_all();self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id);self.statusBar().showMessage("Edit mode")
  def tick(self):
   try:self._tick_impl()
   except Exception:
