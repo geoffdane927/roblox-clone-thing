@@ -123,8 +123,9 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.assertEqual(proxy.MotorSpeed,180.)
  def test_proxy_rejects_invalid_constraint_properties(self):
   joint=self.scene.add(SceneObject(kind="Rope",connected_to=self.parent.id),self.player.id)
-  proxy=ObjectProxy(joint,lambda:None)
+  proxy=ObjectProxy(joint,lambda:None,self.scene)
   with self.assertRaises(ValueError):proxy.Length=float("nan")
+  with self.assertRaises(ValueError):proxy.ConnectedTo="not-a-part"
   with self.assertRaises(ValueError):proxy.MotorEnabled="yes"
   with self.assertRaises(ValueError):proxy.ConnectedTo=joint.parent_id
   proxy.Length=-5.
