@@ -1,27 +1,30 @@
 # Engine roadmap
 
-This repository starts with the editor shell and scene/project foundation. The following are explicit engine milestones, not features that should be assumed to exist yet.
+This is an actively developed Python-first 3D editor. Checked items are implemented; partial items are intentionally not described as full Roblox parity.
 
 ## Editor essentials
 - [x] Explorer hierarchy and parented Script objects
-- [x] Properties panel, transforms, appearance, physics metadata
-- [x] Single-file project container
+- [x] Properties panel, transforms, appearance and physics metadata
+- [x] Single-file project container with size and schema validation
 - [x] Python script editor and object-scoped `Main` proxy
-- [x] Basic undo/redo
-- [ ] Mouse picking, transform gizmos, multi-select, clipboard, grouping
-- [ ] Multi-tab script editing, diagnostics, breakpoints, script lifecycle callbacks
+- [x] Basic undo/redo, script edits, object duplication and SpawnLocation creation
+- [ ] Mouse picking, transform gizmos, multi-select, clipboard and grouping
+- [ ] Multi-tab script editing, diagnostics, breakpoints and autocomplete
 - [ ] Asset browser, import pipeline, texture/material editor
 
 ## Runtime
-- [ ] Deterministic rigid-body physics, broadphase/narrowphase collision, joints and constraints
-- [ ] Character controller, camera controller, raycasts, triggers
-- [ ] Scene lifecycle, event signals, timers, coroutines, input mapping
-- [ ] Audio, animation, particles, UI canvas
+- [~] Script triggers: Start, Touched, Clicked, Update, Manual and KeyPressed; more lifecycle events remain
+- [~] Sub-stepped axis-aligned collision, gravity, friction and restitution; no rotated collision or full rigid-body solver
+- [~] Basic assembled player rig, WASD/space controls, SpawnLocation and follow camera; no articulated animation controller
+- [ ] Raycasts, proximity prompts, robust collision signals and trigger volumes
+- [ ] Joints, constraints, audio, animation, particles and UI canvas
 - [ ] Networking, replication, authority model and multiplayer testing
 
 ## Reliability and scale
+- [x] Defensive scene deserialization, duplicate-ID rejection, cycle repair and project archive limits
+- [x] Unit tests for hierarchy, project persistence, script events and physics edge cases
 - [ ] Project schema migrations and recovery from corrupt archives
-- [ ] Autosave, crash recovery, incremental undo and redo
+- [ ] Autosave, crash recovery and incremental undo/redo
 - [ ] Automated GUI tests and cross-platform packaging
 - [ ] Large-scene performance profiling and spatial indexing
 - [ ] Script resource limits and a real process/container security boundary
