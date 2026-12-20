@@ -485,6 +485,9 @@ class Editor(QMainWindow):
   for part,offset in self.character_parts:part.position=[p.position[i]+offset[i] for i in range(3)]
   self.viewport.set_first_person_camera([p.position[0],p.position[1]+.65,p.position[2]],self.camera_yaw,self.camera_pitch);self.viewport.update_positions(self.scene,self.moving_ids)
  def eventFilter(self,obj,event):
+  # Menus and modal dialogs must receive their own keyboard input.
+  if self.playing and (QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None):
+   return super().eventFilter(obj,event)
   if self.playing and event.type()==QEvent.KeyPress and event.key()==Qt.Key_Escape:
    self.viewport.release_mouse_capture();self.statusBar().showMessage("Mouse released — click the viewport to recapture; WASD still moves")
    return True
