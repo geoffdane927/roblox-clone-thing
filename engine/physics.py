@@ -138,7 +138,7 @@ class PhysicsWorld:
             # across the physics substeps of a single frame.
             if (obj.name == "Player" and not other.anchored
                     and other.kind in ("Part", "Sphere", "SpawnLocation")
-                    and axis in (0, 2) and delta * _normal[axis] < 0):
+                    and axis in (0, 2) and delta * _normal[axis] > 0):
                 player_mass = max(0.001, float(obj.mass))
                 other_mass = max(0.001, float(other.mass))
                 player_speed = abs(self.velocity.get(obj.id, [0.0] * 3)[axis])
