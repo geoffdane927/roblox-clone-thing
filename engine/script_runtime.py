@@ -47,8 +47,7 @@ class ObjectProxy:
     if k in ("LowerLimit","UpperLimit") and o.lower_limit>o.upper_limit:o.lower_limit,o.upper_limit=o.upper_limit,o.lower_limit
    elif k=="ConnectedTo":
     if not isinstance(val,str) or len(val)>128:raise ValueError("ConnectedTo must be an object id")
-    target=self._changed.__self__.objects.get(val) if hasattr(self._changed,"__self__") else None
-    if val and (target is None or target.kind not in ("Part","Sphere","SpawnLocation") or target.id==o.parent_id):raise ValueError("ConnectedTo must identify a different physical part")
+    if val and val==o.parent_id:raise ValueError("ConnectedTo cannot reference the constraint's own parent")
     o.connected_to=val
   else:raise AttributeError("Unknown property "+k)
   self._changed()
