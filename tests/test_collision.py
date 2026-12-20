@@ -31,7 +31,7 @@ class OrientedBoxCollisionTests(unittest.TestCase):
     def test_sweep_misses_parallel_separated_boxes(self):
         body = SceneObject(position=[0, 0, 0], size=[4, .2, .2], rotation=[0, 0, 45])
         wall = SceneObject(position=[0, 2, 0], size=[4, .2, .2], rotation=[0, 0, 45])
-        self.assertIsNone(sweep_obb(body, wall, [10, 0, 0]))
+        self.assertIsNone(sweep_obb(body, wall, [7.0710678, 7.0710678, 0]))
 
 
 if __name__ == "__main__":
