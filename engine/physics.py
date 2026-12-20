@@ -148,7 +148,7 @@ class PhysicsWorld:
         """Depenetrate an initially overlapping oriented box using SAT's MTV."""
         supported = False
         for other in solids:
-            if other.id == obj.id or not other.enabled or not other.can_collide:
+            if other.id == obj.id or obj.owner_id==other.id or other.owner_id==obj.id or not other.enabled or not other.can_collide:
                 continue
             contact = obb_contact(obj, other)
             if contact is None:
