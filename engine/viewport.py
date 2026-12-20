@@ -263,8 +263,13 @@ class SceneViewport(gl.GLViewWidget):
     def rebuild(self,scene):
         """Synchronize visible meshes without recreating unchanged geometry."""
         self._scene=scene
+        # Fully transparent colliders (notably the invisible Play-mode player
+        # body) must never enter the render list. Drawing an alpha-zero mesh can
+        # still write to the depth buffer, occluding the world from a camera
+        # positioned inside that collider.
         desired={o.id:o for o in scene.objects.values()
-                 if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled}
+                 if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled
+                 and o.transparency < 1.0}
         for object_id in list(self.meshes):
             if object_id not in desired:
                 self.removeItem(self.meshes.pop(object_id))
