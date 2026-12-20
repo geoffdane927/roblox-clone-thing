@@ -85,7 +85,7 @@ class ScriptRunner:
    player=next((o for o in self.scene.objects.values() if o.name=="Player" and o.kind!="Script"),None)
    if player:args=(ObjectProxy(player,self.changed),)
   for s,env in list(self.scripts.values()):
-   if self.scene.objects.get(s.id) is not s or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:self.scripts.pop(s.id,None);continue
+   if self.scene.objects.get(s.id) is not s or not s.enabled or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:self.scripts.pop(s.id,None);continue
    if s.run_on!=event or (target_id is not None and s.parent_id!=target_id) or (script_id is not None and s.id!=script_id):continue
    fn=env.get(names.get(event,""))
    if callable(fn):
