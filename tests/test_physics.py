@@ -183,8 +183,8 @@ class PhysicsTests(unittest.TestCase):
  def test_accumulated_torque_changes_angular_velocity_and_rotation(self):
   scene=Scene();body=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0))
   world=PhysicsWorld(scene,gravity=(0,0,0));world.apply_torque(body.id,[0,100,0]);world.step(.1)
-  self.assertGreater(world.angular_velocity[body.id][1],0.)
-  self.assertGreater(body.rotation[1],0.)
+  self.assertAlmostEqual(world.angular_velocity[body.id][1],15.,places=5)
+  self.assertAlmostEqual(body.rotation[1],math.degrees(.75),places=5)
   self.assertNotIn(body.id,world.torques)
  def test_hinge_motor_respects_angle_limits(self):
   scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
@@ -256,5 +256,11 @@ class PhysicsTests(unittest.TestCase):
   scene.add(SceneObject(kind="Rope",connected_to=body.id,length=5.),anchor.id)
   world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(body.id,[4,0,0]);world.step(.01)
   self.assertAlmostEqual(world.velocity[body.id][0],0.,places=5)
+
+
+ def test_constant_angular_velocity_integrates_rotation(self):
+  scene=Scene();body=scene.add(SceneObject(anchored=False,gravity_scale=0))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_angular_velocity(body.id,[0,1,0]);world.step(.1)
+  self.assertAlmostEqual(body.rotation[1],math.degrees(.1),places=5)
 
 if __name__=="__main__":unittest.main()
