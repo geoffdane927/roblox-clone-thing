@@ -7,7 +7,7 @@ from engine.project_file import save_project,load_project
 from engine.viewport import SceneViewport
 from engine.script_runtime import ScriptRunner,ObjectProxy,Vector3
 from engine.physics import PhysicsWorld
-from engine.camera import camera_forward,camera_right
+from engine.camera import camera_forward,camera_right,camera_relative_position
 
 class Editor(QMainWindow):
  scene_changed=Signal()
@@ -542,13 +542,9 @@ class Editor(QMainWindow):
   if self.held_item_id is not None:
    held=self.scene.objects.get(self.held_item_id)
    if held is not None:
-    forward=camera_forward(self.camera_yaw,self.camera_pitch)
-    right=camera_right(self.camera_yaw)
-    up=(right[1]*forward[2]-right[2]*forward[1],right[2]*forward[0]-right[0]*forward[2],right[0]*forward[1]-right[1]*forward[0])
-    eye=(p.position[0],p.position[1]+1.15,p.position[2])
-    # Keep the item at one camera-relative offset, derived from the exact same
-    # basis as player movement and the rendered camera (not a second trig formula).
-    held.position=[eye[i]+forward[i]*1.35+right[i]*.38-up[i]*.28 for i in range(3)]
+    # The held item's world position is a rigid camera-relative offset. Translating
+    # the player by any vector translates the item by exactly that same vector.
+    held.position=list(camera_relative_position(p.position,self.camera_yaw,self.camera_pitch))
     held.rotation=[self.camera_pitch,-self.camera_yaw,0.]
   self.viewport.set_first_person_camera([p.position[0],p.position[1]+1.15,p.position[2]],self.camera_yaw,self.camera_pitch);moving=self.moving_ids[:]
   if self.held_item_id is not None and self.held_item_id not in moving:moving.append(self.held_item_id)
