@@ -37,7 +37,15 @@ class Editor(QMainWindow):
   dock=QDockWidget("Properties",self);w=QWidget();form=QFormLayout(w);self.fields={}
   for k in ("name","x","y","z","rx","ry","rz","sx","sy","sz","mass","gravity_scale","friction","restitution","transparency"):
    if k=="name":v=QLineEdit();v.editingFinished.connect(self.apply_properties)
-   else:v=QDoubleSpinBox();v.setRange(-100000,100000);v.setDecimals(3);v.setSingleStep(.1);v.editingFinished.connect(self.apply_properties)
+   else:
+    v=QDoubleSpinBox()
+    if k=="mass":v.setRange(.001,1e9)
+    elif k=="gravity_scale":v.setRange(-1000,1000)
+    elif k=="friction":v.setRange(0,1000)
+    elif k in ("restitution","transparency"):v.setRange(0,1)
+    elif k in ("sx","sy","sz"):v.setRange(.02,1e7)
+    else:v.setRange(-1e7,1e7)
+    v.setDecimals(3);v.setSingleStep(.1);v.editingFinished.connect(self.apply_properties)
    self.fields[k]=v;form.addRow(k.replace("_"," ").title(),v)
   for k in ("anchored","can_collide","enabled"):
    v=QCheckBox();v.stateChanged.connect(self.apply_properties);self.fields[k]=v;form.addRow(k.replace("_"," ").title(),v)
@@ -120,7 +128,8 @@ class Editor(QMainWindow):
   size=[max(.02,self.fields[k].value()) for k in ("sx","sy","sz")]
   numbers={"mass":max(.001,self.fields["mass"].value()),"gravity_scale":self.fields["gravity_scale"].value(),"friction":max(0.,self.fields["friction"].value()),"restitution":min(1.,max(0.,self.fields["restitution"].value())),"transparency":min(1.,max(0.,self.fields["transparency"].value()))}
   flags={k:self.fields[k].isChecked() for k in ("anchored","can_collide","enabled")}
-  if (name==o.name and position==o.position and rotation==o.rotation and size==o.size and all(getattr(o,k)==v for k,v in numbers.items()) and all(getattr(o,k)==v for k,v in flags.items())):return
+  if (name==o.name and position==o.position and rotation==o.rotation and size==o.size and all(getattr(o,k)==v for k,v in numbers.items()) and all(getattr(o,k)==v for k,v in flags.items())):
+   self.update_properties();return
   self.snapshot();o.name=name;o.position=position;o.rotation=rotation;o.size=size
   for k,v in numbers.items():setattr(o,k,v)
   for k,v in flags.items():setattr(o,k,v)
@@ -132,7 +141,7 @@ class Editor(QMainWindow):
    if c.isValid():self.snapshot();o.color=[c.redF(),c.greenF(),c.blueF()];self.refresh_all()
  def toggle_anchor(self):
   o=self.scene.objects.get(self.selected)
-  if o and not self.playing:
+  if o and o.kind!="Workspace" and not self.playing:
    self.snapshot();o.anchored=not o.anchored;self.update_properties();self.refresh_view()
  def delete_selected(self):
   if self.selected and self.selected!=self.scene.root_id and not self.playing:self.snapshot();self.scene.remove(self.selected);self.selected=self.scene.root_id;self.refresh_all()
@@ -214,7 +223,7 @@ class Editor(QMainWindow):
   for oid,prev in old.items():
    if oid==p.id:continue
    o=self.scene.objects.get(oid)
-   if o and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
+   if o and o.enabled and o.kind in ("Part","Sphere","SpawnLocation") and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
     new_touching.add(oid)
     if oid not in self.touching:self.runner.dispatch("Touched",oid)
   self.touching=new_touching
