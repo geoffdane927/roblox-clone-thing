@@ -158,7 +158,7 @@ class ObjectProxy:
    o.enabled=False
   self._changed()
 class ScriptRunner:
- def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={};self.physics=None;self.game_state=GameState();self.camera_yaw=0.;self.camera_pitch=0.
+ def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={};self.physics=None;self.game_state=GameState();self.camera_yaw=0.;self.camera_pitch=0.;self._start_lock=threading.Lock();self._start_local=threading.local()
  def _env(self,s,stop_event):
   parent=self.scene.objects.get(s.parent_id)
   if not parent or not parent.enabled:return None
@@ -222,17 +222,25 @@ class ScriptRunner:
    try:seconds=float(seconds)
    except (TypeError,ValueError,OverflowError):raise ValueError("wait() needs a finite number")
    if not math.isfinite(seconds):raise ValueError("wait() needs a finite number")
-   if stop_event.wait(max(.001,min(seconds,10.))):raise ScriptStopped()
+   yielding=getattr(self._start_local,"active",False)
+   if yielding:self._start_lock.release()
+   try:stopped=stop_event.wait(max(.001,min(seconds,10.)))
+   finally:
+    if yielding:self._start_lock.acquire()
+   if stopped:raise ScriptStopped()
    return False
   return {"Main":ObjectProxy(parent,self.changed,self.scene,self.physics,self.dispatch),"workspace":workspace,"game":self.game_state,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"random":__import__("random"),"time":time,
    "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate,"dict":dict,"set":set,"sum":sum,"zip":zip,"sorted":sorted,"any":any,"all":all,"isinstance":isinstance,"Exception":Exception,"RuntimeError":RuntimeError,"ValueError":ValueError,"TypeError":TypeError,"KeyError":KeyError,"IndexError":IndexError,"ZeroDivisionError":ZeroDivisionError,"NameError":NameError,"AttributeError":AttributeError}}
  def _run_start_callback(self,s,env,callback,run_event):
-  if run_event.is_set() or self.scene.objects.get(s.id) is not s:return
-  parent=self.scene.objects.get(s.parent_id)
-  if parent is None or not parent.enabled or not s.enabled:return
-  try:callback()
-  except ScriptStopped:pass
-  except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
+  with self._start_lock:
+   if run_event.is_set() or self.scene.objects.get(s.id) is not s:return
+   parent=self.scene.objects.get(s.parent_id)
+   if parent is None or not parent.enabled or not s.enabled:return
+   self._start_local.active=True
+   try:callback()
+   except ScriptStopped:pass
+   except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
+   finally:self._start_local.active=False
  def run(self):
   self.stop();self.game_state=GameState();self.game_state.Started=True
   player=next((o for o in list(self.scene.objects.values()) if o.name=="Player" and o.enabled),None)
