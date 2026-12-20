@@ -215,6 +215,7 @@ class Editor(QMainWindow):
   for old in ids:
    original=self.scene.objects[old];clone=SceneObject.from_dict(original.to_dict());clone.id=mapping[old]
    clone.parent_id=mapping.get(original.parent_id,original.parent_id)
+   if original.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring"):clone.connected_to=mapping.get(original.connected_to,original.connected_to)
    if old==source.id:clone.name=(original.name+" Copy")[:256];clone.position=[original.position[0]+2,original.position[1],original.position[2]]
    self.scene.add(clone,clone.parent_id);created.append(clone)
   self.refresh_all();self.select(created[0].id)
