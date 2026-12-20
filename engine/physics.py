@@ -121,7 +121,7 @@ class PhysicsWorld:
         best_fraction = 1.0
         hit_objects = []
         for other in solids:
-            if other.id == obj.id or not other.enabled or not other.can_collide:
+            if other.id == obj.id or obj.owner_id==other.id or other.owner_id==obj.id or not other.enabled or not other.can_collide:
                 continue
             # Initial overlaps are handled by resolve_overlaps before integration.
             if obb_contact(obj, other) is not None:
@@ -421,6 +421,8 @@ class PhysicsWorld:
         for _ in range(max(1, iterations)):
             for index, a in enumerate(colliders):
                 for b in colliders[index + 1:]:
+                    if a.owner_id==b.id or b.owner_id==a.id:
+                        continue
                     wa, wb = self._inverse_mass(a), self._inverse_mass(b)
                     if wa + wb <= 0:
                         continue
