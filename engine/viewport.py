@@ -92,6 +92,10 @@ class SceneViewport(gl.GLViewWidget):
             item.setColor(tuple(obj.color)+(1.0-obj.transparency,))
     def follow(self,position):
         self.opts["center"]=QVector3D(float(position[0]),float(position[1]),float(position[2]))
+        if self._scene is not None:
+            for oid,obj in self._scene.objects.items():
+                item=self.meshes.get(oid)
+                if item is not None:item.setVisible(obj.enabled and self._within_render_distance(obj))
         self.update()
     def select(self,object_id):
         previous=self.selected
