@@ -23,7 +23,7 @@ class Editor(QMainWindow):
   self.statusBar().showMessage("Edit mode — create a scene, then press Test")
  def build_toolbar(self):
   bar=QToolBar("Studio");bar.setMovable(False);self.addToolBar(bar)
-  actions=[("New",self.new_project),("Open",self.open_project),("Save",self.save_project),("Part",lambda:self.add_object("Part")),("Sphere",lambda:self.add_object("Sphere")),("Script",lambda:self.add_object("Script")),("Anchor",self.toggle_anchor),("Delete",self.delete_selected),("Undo",self.undo),("Redo",self.redo)]
+  actions=[("New",self.new_project),("Open",self.open_project),("Save",self.save_project),("Part",lambda:self.add_object("Part")),("Sphere",lambda:self.add_object("Sphere")),("Script",lambda:self.add_object("Script")),("Anchor",self.toggle_anchor),("Delete",self.delete_selected),("Run Script",self.run_selected_script),("Undo",self.undo),("Redo",self.redo)]
   for label,fn in actions:
    a=QAction(label,self);a.triggered.connect(fn);bar.addAction(a)
   bar.addSeparator();self.test_action=QAction("▶ Test",self);self.test_action.triggered.connect(self.toggle_test);bar.addAction(self.test_action)
@@ -120,6 +120,10 @@ class Editor(QMainWindow):
  def apply_trigger(self,value):
   o=self.scene.objects.get(self.selected)
   if o and o.kind=="Script" and not self.playing:o.run_on=value
+ def run_selected_script(self):
+  o=self.scene.objects.get(self.selected)
+  if o and o.kind=="Script" and self.playing:self.runner.dispatch("Manual",o.parent_id)
+  elif o and o.kind=="Script":self.log.appendPlainText("Press Test first to run a Manual-trigger script.")
  def toggle_test(self):
   if self.playing:self.stop_test()
   else:self.start_test()
