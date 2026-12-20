@@ -2,7 +2,7 @@ import sys,time,copy,traceback
 from PySide6.QtCore import Qt,Signal,QTimer,QEvent
 from PySide6.QtGui import QAction,QColor
 from PySide6.QtWidgets import *
-from engine.scene import Scene,SceneObject
+from engine.scene import Scene,SceneObject,uid
 from engine.project_file import save_project,load_project
 from engine.viewport import SceneViewport
 from engine.script_runtime import ScriptRunner
@@ -24,7 +24,7 @@ class Editor(QMainWindow):
   self.statusBar().showMessage("Edit mode — create a scene, then press Test")
  def build_toolbar(self):
   bar=QToolBar("Studio");bar.setMovable(False);self.addToolBar(bar)
-  actions=[("New",self.new_project),("Open",self.open_project),("Save",self.save_project),("Part",lambda:self.add_object("Part")),("Sphere",lambda:self.add_object("Sphere")),("Script",lambda:self.add_object("Script")),("Anchor",self.toggle_anchor),("Delete",self.delete_selected),("Run Script",self.run_selected_script),("Undo",self.undo),("Redo",self.redo)]
+  actions=[("New",self.new_project),("Open",self.open_project),("Save",self.save_project),("Part",lambda:self.add_object("Part")),("Sphere",lambda:self.add_object("Sphere")),("Spawn",lambda:self.add_object("SpawnLocation")),("Script",lambda:self.add_object("Script")),("Duplicate",self.duplicate_selected),("Anchor",self.toggle_anchor),("Delete",self.delete_selected),("Run Script",self.run_selected_script),("Undo",self.undo),("Redo",self.redo)]
   for label,fn in actions:
    a=QAction(label,self);a.triggered.connect(fn);bar.addAction(a)
   bar.addSeparator();self.test_action=QAction("▶ Test",self);self.test_action.triggered.connect(self.toggle_test);bar.addAction(self.test_action)
@@ -55,8 +55,22 @@ class Editor(QMainWindow):
   if self.playing:return
   self.snapshot();parent=self.selected if self.selected and self.scene.objects[self.selected].kind not in ("Script","Workspace") else self.scene.root_id
   o=SceneObject(name=kind,kind=kind)
+  if parent!=self.scene.root_id:
+   anchor=self.scene.objects[parent];o.position=[anchor.position[0]+3,anchor.position[1],anchor.position[2]]
+  if kind=="SpawnLocation":o.color=[.2,.8,.35];o.size=[4,.5,4]
   if kind=="Script":o.script="# This Script is parented to its object: Main\n\ndef on_start():\n    print('Started:', Main.Name)\n\ndef on_touch(other):\n    print(Main.Name, 'was touched')\n\ndef on_click():\n    print(Main.Name, 'was clicked')\n\ndef update(dt):\n    pass\n"
   self.scene.add(o,parent);self.refresh_all();self.select(o.id)
+ def duplicate_selected(self):
+  if self.playing or not self.selected or self.selected==self.scene.root_id:return
+  source=self.scene.objects.get(self.selected)
+  if not source:return
+  self.snapshot();ids=[source.id]+self.scene.descendants(source.id);mapping={old:uid() for old in ids};created=[]
+  for old in ids:
+   original=self.scene.objects[old];clone=SceneObject.from_dict(original.to_dict());clone.id=mapping[old]
+   clone.parent_id=mapping.get(original.parent_id,original.parent_id)
+   if old==source.id:clone.name=original.name+" Copy";clone.position=[original.position[0]+2,original.position[1],original.position[2]]
+   self.scene.add(clone,clone.parent_id);created.append(clone)
+  self.refresh_all();self.select(created[0].id)
  def refresh_all(self):
   self._loading=True;self.tree.clear();root=self.scene.objects[self.scene.root_id];ri=QTreeWidgetItem([root.name,root.kind]);ri.setData(0,Qt.UserRole,root.id);self.tree.addTopLevelItem(ri)
   def add(p,pid):
