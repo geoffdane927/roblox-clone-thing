@@ -1,68 +1,61 @@
-"""Small object-scoped Python scripting API. Not a security sandbox."""
-import threading, time, traceback
+"""Object-scoped Python scripts with lifecycle and interaction callbacks. Not a security sandbox."""
+import threading,time,traceback
 from types import SimpleNamespace
-
 class Vector3(SimpleNamespace):
-    def __init__(self, x=0, y=0, z=0): super().__init__(x=float(x), y=float(y), z=float(z))
-    def __iter__(self): return iter((self.x,self.y,self.z))
-
+ def __init__(self,x=0,y=0,z=0):super().__init__(x=float(x),y=float(y),z=float(z))
+ def __iter__(self):return iter((self.x,self.y,self.z))
 class ObjectProxy:
-    def __init__(self, obj, changed): object.__setattr__(self,"_obj",obj); object.__setattr__(self,"_changed",changed)
-    def __getattr__(self, key):
-        obj=object.__getattribute__(self,"_obj")
-        if key in ("Position","Rotation","Size","Color"):
-            return Vector3(*getattr(obj, key.lower()))
-        if key == "Name": return obj.name
-        if key == "Anchored": return obj.anchored
-        if key == "CanCollide": return obj.can_collide
-        if key == "Transparency": return obj.transparency
-        if key == "Mass": return obj.mass
-        if key == "GravityScale": return obj.gravity_scale
-        if key == "Enabled": return obj.enabled
-        raise AttributeError(key)
-    def __setattr__(self,key,value):
-        obj=object.__getattribute__(self,"_obj")
-        vectors={"Position":"position","Rotation":"rotation","Size":"size","Color":"color"}
-        if key in vectors:
-            if isinstance(value, Vector3): value=list(value)
-            if not isinstance(value,(tuple,list)) or len(value)!=3: raise ValueError(key+" must have 3 values")
-            setattr(obj,vectors[key],[float(v) for v in value])
-        elif key=="Name": obj.name=str(value)
-        elif key=="Anchored": obj.anchored=bool(value)
-        elif key=="CanCollide": obj.can_collide=bool(value)
-        elif key=="Transparency": obj.transparency=max(0,min(1,float(value)))
-        elif key=="Mass": obj.mass=max(.001,float(value))
-        elif key=="GravityScale": obj.gravity_scale=float(value)
-        elif key=="Enabled": obj.enabled=bool(value)
-        else: raise AttributeError("Unknown or read-only property: "+key)
-        object.__getattribute__(self,"_changed")()
-
+ def __init__(self,obj,changed):object.__setattr__(self,"_obj",obj);object.__setattr__(self,"_changed",changed)
+ def __getattr__(self,k):
+  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Enabled":"enabled"}
+  if k in v:return Vector3(*getattr(o,v[k]))
+  if k in p:return getattr(o,p[k])
+  raise AttributeError(k)
+ def __setattr__(self,k,val):
+  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Enabled":"enabled"}
+  if k in v:
+   if isinstance(val,Vector3):val=list(val)
+   if not isinstance(val,(tuple,list)) or len(val)!=3:raise ValueError(k+" needs 3 values")
+   setattr(o,v[k],[float(x) for x in val])
+  elif k in p:setattr(o,p[k],str(val) if k=="Name" else bool(val) if k in ("Anchored","CanCollide","Enabled") else float(val))
+  else:raise AttributeError("Unknown property "+k)
+  self._changed()
 class ScriptRunner:
-    def __init__(self, scene, changed, output):
-        self.scene=scene; self.changed=changed; self.output=output
-        self.stop_event=threading.Event(); self.threads=[]
-    def stop(self):
-        self.stop_event.set()
-    def run(self):
-        self.stop_event.clear()
-        def launch(script_obj):
-            parent=self.scene.objects.get(script_obj.parent_id)
-            if not parent or not script_obj.enabled: return
-            main=ObjectProxy(parent,self.changed)
-            workspace=SimpleNamespace()
-            workspace.FindFirstChild=lambda name: next((ObjectProxy(x,self.changed) for x in self.scene.objects.values() if x.name==name),None)
-            def wait(seconds=.03): self.stop_event.wait(max(0,min(float(seconds),10)))
-            def log(*args): self.output(" ".join(map(str,args)))
-            env={"Main":main,"workspace":workspace,"Vector3":Vector3,"wait":wait,"print":log,
-                 "math":__import__("math"),"time":time,"__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate}}
-            try:
-                exec(compile(script_obj.script, script_obj.name+".py","exec"),env,env)
-                update=env.get("update")
-                if callable(update):
-                    previous=time.monotonic()
-                    while not self.stop_event.is_set():
-                        now=time.monotonic(); update(min(.1,now-previous)); previous=now; self.changed(); time.sleep(.016)
-            except Exception: self.output(traceback.format_exc())
-        for obj in list(self.scene.objects.values()):
-            if obj.kind=="Script": 
-                t=threading.Thread(target=launch,args=(obj,),daemon=True); t.start(); self.threads.append(t)
+ def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={}
+ def _env(self,s):
+  parent=self.scene.objects.get(s.parent_id)
+  if not parent:return None
+  workspace=SimpleNamespace()
+  workspace.FindFirstChild=lambda n:next((ObjectProxy(o,self.changed) for o in self.scene.objects.values() if o.name==n),None)
+  def log(*a):self.output(" ".join(map(str,a)))
+  return {"Main":ObjectProxy(parent,self.changed),"workspace":workspace,"Vector3":Vector3,"wait":lambda t=.03:self.stop_event.wait(max(0,min(float(t),10))),"print":log,"math":__import__("math"),"time":time,
+   "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate}}
+ def run(self):
+  self.stop_event.clear();self.scripts={}
+  for s in list(self.scene.objects.values()):
+   if s.kind!="Script" or not s.enabled:continue
+   try:
+    env=self._env(s)
+    if env is None:continue
+    exec(compile(s.script,s.name+".py","exec"),env,env);self.scripts[s.id]=(s,env)
+    if s.run_on=="Start" and callable(env.get("on_start")):env["on_start"]()
+   except Exception:self.output(traceback.format_exc())
+  def loop():
+   prev=time.monotonic()
+   while not self.stop_event.wait(.016):
+    now=time.monotonic();dt=min(.1,now-prev);prev=now
+    for s,env in list(self.scripts.values()):
+     if s.run_on=="Update" and callable(env.get("update")):
+      try:env["update"](dt)
+      except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
+    self.changed()
+  threading.Thread(target=loop,daemon=True).start()
+ def dispatch(self,event,*args):
+  names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key"}
+  for s,env in list(self.scripts.values()):
+   if s.run_on!=event:continue
+   fn=env.get(names.get(event,""))
+   if callable(fn):
+    try:fn(*args)
+    except Exception:self.output(traceback.format_exc())
+ def stop(self):self.stop_event.set();self.scripts.clear()
