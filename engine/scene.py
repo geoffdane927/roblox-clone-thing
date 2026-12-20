@@ -46,7 +46,7 @@ class SceneObject:
         self.anchored=bool(self.anchored);self.can_collide=bool(self.can_collide);self.enabled=bool(self.enabled)
         if not isinstance(self.script,str): self.script=""
         if len(self.script)>2_000_000: raise ValueError("Script exceeds 2 MB")
-        if self.run_on not in ("Start","Touched","Clicked","Update","Manual"): self.run_on="Start"
+        if self.run_on not in ("Start","Touched","Clicked","Update","Manual","KeyPressed"): self.run_on="Start"
     def to_dict(self): return asdict(self)
     @classmethod
     def from_dict(cls,data):
