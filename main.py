@@ -71,6 +71,8 @@ class Editor(QMainWindow):
    yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
    direction=[math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch)]
    obj.position=[player.position[i]+(1.15 if i==1 else 0.)+direction[i]*2.2 for i in range(3)]
+   # The renderer rotates local -Z around Y in the opposite sign to camera yaw.
+   obj.rotation=[self.camera_pitch,-self.camera_yaw,0.]
    if self.held_item_restore is not None:obj.anchored,obj.can_collide=self.held_item_restore
    if not obj.anchored:
     self.physics.velocity[obj.id]=self.physics.velocity.get(player.id,[0.,0.,0.])[:]
@@ -546,7 +548,8 @@ class Editor(QMainWindow):
     forward_z=-math.cos(yaw)*math.cos(pitch)
     # Scene coordinates are X (left/right), Y (up), Z (depth).
     held.position=[p.position[0]+forward_x*2.0,p.position[1]+1.15+forward_y*2.0,p.position[2]+forward_z*2.0]
-    held.rotation=[self.camera_pitch,self.camera_yaw,0.]
+    # Local -Z must rotate by negative yaw to match the camera forward vector.
+    held.rotation=[self.camera_pitch,-self.camera_yaw,0.]
   self.viewport.set_first_person_camera([p.position[0],p.position[1]+1.15,p.position[2]],self.camera_yaw,self.camera_pitch);moving=self.moving_ids[:]
   if self.held_item_id is not None and self.held_item_id not in moving:moving.append(self.held_item_id)
   self.viewport.update_positions(self.scene,moving)
@@ -554,6 +557,11 @@ class Editor(QMainWindow):
   # Menus and modal dialogs must receive their own keyboard input.
   if self.playing and (QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None):
    return super().eventFilter(obj,event)
+  # Route viewport clicks explicitly through the gameplay handler before Qt
+  # delivers them to the GL widget. Returning True prevents a duplicate click.
+  if self.playing and obj is self.viewport and event.type()==QEvent.MouseButtonPress and event.button()==Qt.LeftButton:
+   self.viewport.mousePressEvent(event)
+   return True
   if self.playing and event.type()==QEvent.KeyPress and event.key()==Qt.Key_Escape:
    self.viewport.release_mouse_capture();self.statusBar().showMessage("Mouse released — click the viewport to recapture; WASD still moves")
    return True
