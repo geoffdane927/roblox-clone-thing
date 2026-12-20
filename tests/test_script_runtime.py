@@ -44,4 +44,32 @@ class ScriptRuntimeTests(unittest.TestCase):
   proxy.Mass=-10;proxy.Restitution=4;proxy.Transparency=-1
   self.assertEqual(self.parent.mass,.001);self.assertEqual(self.parent.restitution,1.);self.assertEqual(self.parent.transparency,0.)
   proxy.Friction=-4;self.assertEqual(self.parent.friction,0.)
+ def test_disabled_script_is_not_loaded(self):
+  script=self.add_script("Start","print('should not run')");script.enabled=False
+  self.runner.run()
+  self.assertFalse(any("should not run" in x for x in self.output))
+ def test_callback_exception_disables_that_script(self):
+  script=self.add_script("Manual","def on_manual():\n raise RuntimeError('callback failed')\n")
+  self.runner.run();self.runner.dispatch("Manual",self.parent.id)
+  self.assertNotIn(script.id,self.runner.scripts)
+  count=len(self.output);self.runner.dispatch("Manual",self.parent.id)
+  self.assertEqual(len(self.output),count)
+ def test_disabled_parent_prevents_script_callback(self):
+  self.parent.enabled=False
+  self.add_script("Manual","def on_manual():\n print('should not run')\n")
+  self.runner.run();self.runner.dispatch("Manual",self.parent.id)
+  self.assertFalse(any("should not run" in x for x in self.output))
+ def test_wait_rejects_non_finite_duration(self):
+  self.add_script("Start","wait(float('nan'))")
+  self.runner.run()
+  self.assertTrue(any("finite number" in x for x in self.output))
+ def test_runner_can_restart_after_stop(self):
+  self.add_script("Manual","def on_manual():\n print('again')\n")
+  self.runner.run();self.runner.stop();self.runner.run();self.runner.dispatch("Manual",self.parent.id)
+  self.assertTrue(any("again" in x for x in self.output))
+ def test_proxy_bounds_transforms_and_trims_name(self):
+  proxy=ObjectProxy(self.parent,lambda:None)
+  proxy.Name="  Door  ";proxy.Position=[1e99,-1e99,0]
+  self.assertEqual(self.parent.name,"Door")
+  self.assertEqual(self.parent.position,[1e7,-1e7,0.])
 if __name__=="__main__":unittest.main()
