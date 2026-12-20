@@ -21,4 +21,18 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertNotIn(part.id,viewport.meshes)
   viewport.close()
 
+
+ def test_graphics_settings_control_culling_lighting_and_grid(self):
+  viewport=SceneViewport();scene=Scene();near=scene.add(SceneObject(name="Near"));far=scene.add(SceneObject(name="Far",position=[500,0,0]))
+  viewport.set_graphics_settings({"render_distance":100,"lighting":False,"grid":False})
+  viewport.rebuild(scene)
+  self.assertTrue(viewport.meshes[near.id].visible)
+  self.assertFalse(viewport.meshes[far.id].visible)
+  self.assertFalse(viewport.grid.visible)
+  self.assertFalse(viewport.graphics_settings["lighting"])
+  viewport.follow([450,0,0])
+  self.assertTrue(viewport.meshes[far.id].visible)
+  self.assertFalse(viewport.meshes[near.id].visible)
+  viewport.close()
+
 if __name__=="__main__":unittest.main()
