@@ -182,8 +182,8 @@ class ScriptRunner:
   def spawn_sphere(position=(0,5,0),radius=.5,color=(.8,.6,.2),anchored=False):
    radius=float(radius)
    if not math.isfinite(radius) or radius<=0:raise ValueError("Sphere radius must be positive and finite")
-   obj=SceneObject(name="Sphere",kind="Sphere",position=vector3(position),size=[radius*2]*3,color=[min(1.,max(0.,v)) for v in vector3(color)],anchored=bool(anchored))
-   self.scene.add(obj);self.changed();self.dispatch("Spawned",obj.id);return proxy(obj)
+   obj=SceneObject(name="Sphere",kind="Sphere",position=vector3(position),size=[radius*2]*3,color=[min(1.,max(0.,v)) for v in vector3(color)],anchored=boolean(anchored,"Anchored"))
+   self.scene.add(obj);self.changed();self.dispatch("Spawned");return proxy(obj)
   workspace.SpawnSphere=spawn_sphere
   def spawn_npc(position=(0,3,0),health=100,size=(1,2,1),name="NPC"):
    hp=float(health)
