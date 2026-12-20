@@ -127,6 +127,15 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertEqual(viewport.raycast(160,120),near.id)
   viewport.exit_first_person();viewport.close()
 
+ def test_first_person_click_always_emits_global_click_even_on_empty_sky(self):
+  viewport=SceneViewport();viewport.resize(320,240);scene=Scene()
+  viewport.rebuild(scene);viewport.enter_first_person();viewport.set_first_person_camera([0,0,0],0,0)
+  clicks=[];viewport.global_clicked.connect(lambda:clicks.append(True))
+  target=viewport.handle_game_click()
+  self.assertIsNone(target)
+  self.assertEqual(clicks,[True])
+  viewport.exit_first_person();viewport.close()
+
  def test_first_person_raycast_ignores_hidden_avatar_meshes(self):
   viewport=SceneViewport();viewport.resize(320,240);scene=Scene()
   avatar=scene.add(SceneObject(name="Torso",position=[0,0,-3],size=[2,2,1],can_collide=False))
