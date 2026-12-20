@@ -1,4 +1,4 @@
-import unittest
+import unittest,time
 from engine.scene import Scene,SceneObject
 from engine.script_runtime import ScriptRunner,ObjectProxy
 
@@ -10,6 +10,12 @@ class ScriptRuntimeTests(unittest.TestCase):
  def tearDown(self):self.runner.stop()
  def add_script(self,trigger,code):
   return self.scene.add(SceneObject(name="Logic",kind="Script",run_on=trigger,script=code),self.parent.id)
+ def wait_for(self,predicate,timeout=1.):
+  deadline=time.monotonic()+timeout
+  while time.monotonic()<deadline:
+   if predicate():return True
+   time.sleep(.005)
+  return bool(predicate())
  def test_touch_callback_receives_player_proxy(self):
   self.add_script("Touched","def on_touch(other):\n print('touch:', other.Name)\n")
   self.runner.run();self.runner.dispatch("Touched",self.parent.id)
@@ -33,8 +39,14 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.add_script("Start","raise RuntimeError('broken script')")
   self.add_script("Start","def on_start():\n print('healthy')\n")
   self.runner.run()
-  self.assertTrue(any("healthy" in line for line in self.output))
+  self.assertTrue(self.wait_for(lambda:any("healthy" in line for line in self.output)))
   self.assertTrue(any("RuntimeError" in line for line in self.output))
+ def test_start_callback_exception_does_not_block_other_start_callbacks(self):
+  self.add_script("Start","def on_start():\\n raise RuntimeError('start failed')\\n")
+  self.add_script("Start","def on_start():\\n print('start healthy')\\n")
+  self.runner.run()
+  self.assertTrue(self.wait_for(lambda:any("start healthy" in x for x in self.output)))
+  self.assertTrue(any("start failed" in x for x in self.output))
  def test_proxy_rejects_non_finite_position(self):
   proxy=ObjectProxy(self.parent,lambda:None)
   with self.assertRaises(ValueError):proxy.Position=[0,float("nan"),0]
