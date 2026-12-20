@@ -54,8 +54,8 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.assertTrue(self.wait_for(lambda:not self.parent.enabled and second.id not in self.runner.scripts))
   self.assertFalse(any("must not start" in x for x in self.output))
  def test_disabled_script_is_skipped_after_another_start_callback_disables_it(self):
-  self.add_script("Start","def on_start():\\n workspace.FindFirstChild('Other').Enabled=False\\n")
-  other=self.add_script("Start","def on_start():\\n print('disabled script ran')\\n");other.name="Other"
+  self.add_script("Start","def on_start():\n workspace.FindFirstChild('Other').Enabled=False\n")
+  other=self.add_script("Start","def on_start():\n print('disabled script ran')\n");other.name="Other"
   self.runner.run()
   self.assertTrue(self.wait_for(lambda:other.id not in self.runner.scripts))
   self.assertFalse(any("disabled script ran" in x for x in self.output))
