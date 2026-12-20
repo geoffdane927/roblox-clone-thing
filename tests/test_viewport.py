@@ -57,6 +57,17 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertFalse(viewport.first_person)
   viewport.close()
 
+ def test_first_person_does_not_grab_mouse_and_menus_can_keep_input(self):
+  viewport=SceneViewport()
+  viewport.enter_first_person()
+  self.assertTrue(viewport.first_person)
+  self.assertFalse(viewport._mouse_look_active)
+  self.assertIsNot(viewport.mouseGrabber(),viewport)
+  viewport.release_mouse_capture()
+  self.assertFalse(viewport._mouse_look_active)
+  viewport.exit_first_person()
+  viewport.close()
+
  def test_first_person_hides_local_character_and_restores_it_on_exit(self):
   viewport=SceneViewport();scene=Scene()
   player=scene.add(SceneObject(name="Player",transparency=1.0))
