@@ -52,7 +52,7 @@ def on_click():
 def on_manual():
     print("Manually fired")
 
-# Select KeyPressed to respond to WASD keys.
+# Select KeyPressed to respond to WASD or Space.
 def on_key(key):
     print("Key:", key)
 
