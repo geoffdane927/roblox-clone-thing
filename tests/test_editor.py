@@ -74,7 +74,7 @@ class EditorSmokeTests(unittest.TestCase):
   self.assertFalse(self.editor.playing)
   self.assertEqual(set(self.editor.scene.objects),before)
  def test_play_movement_is_normalized_and_updates_only_moving_meshes(self):
-  self.editor.start_test();self.editor.keys={"W","D"};self.editor.last_tick=__import__("time").monotonic()-.05
+  self.editor.start_test();self.editor.player.friction=0.;self.editor.keys={"W","D"};self.editor.last_tick=__import__("time").monotonic()-.05
   self.editor._tick_impl()
   velocity=self.editor.physics.velocity[self.editor.player_id]
   self.assertAlmostEqual((velocity[0]**2+velocity[2]**2)**.5,8.,places=5)
