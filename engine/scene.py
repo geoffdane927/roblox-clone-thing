@@ -46,6 +46,7 @@ class SceneObject:
     upper_limit:float=90.
     limits_enabled:bool=False
     motor_enabled:bool=False
+    is_item:bool=False
     def __post_init__(self):
         if not isinstance(self.name,str) or not self.name.strip(): self.name="Object"
         self.name=self.name.strip()[:256]
@@ -65,7 +66,7 @@ class SceneObject:
         if not isinstance(self.enabled,bool):self.enabled=True
         if not isinstance(self.script,str): self.script=""
         if len(self.script)>2_000_000: raise ValueError("Script exceeds 2 MB")
-        if self.run_on not in ("Start","Touched","Clicked","Update","Manual","KeyPressed"): self.run_on="Start"
+        if self.run_on not in ("Start","Touched","Clicked","GlobalClicked","Used","Update","Manual","KeyPressed"): self.run_on="Start"
         if not isinstance(self.connected_to,str) or len(self.connected_to)>128:self.connected_to=""
         self.attachment_a=_triple(self.attachment_a,[0,0,0])
         self.attachment_b=_triple(self.attachment_b,[0,0,0])
@@ -79,6 +80,7 @@ class SceneObject:
         if self.lower_limit>self.upper_limit:self.lower_limit,self.upper_limit=self.upper_limit,self.lower_limit
         if not isinstance(self.limits_enabled,bool):self.limits_enabled=False
         if not isinstance(self.motor_enabled,bool):self.motor_enabled=True
+        if not isinstance(self.is_item,bool):self.is_item=False
     def to_dict(self): return asdict(self)
     @classmethod
     def from_dict(cls,data):
