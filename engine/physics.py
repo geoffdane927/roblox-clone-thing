@@ -29,6 +29,7 @@ class PhysicsWorld:
         self._reported_velocity = {}
         self.forces = {}
         self.angular_velocity = {}
+        self.torques = {}
         self.joint_angles = {}
 
     def set_velocity(self, oid, value):
@@ -62,9 +63,8 @@ class PhysicsWorld:
         try:values=[float(x) for x in torque]
         except (TypeError,ValueError,OverflowError) as exc:raise ValueError("Torque must be three finite values") from exc
         if len(values)!=3 or not all(math.isfinite(x) for x in values):raise ValueError("Torque must be three finite values")
-        inertia=[max(.001,obj.mass*(obj.size[(i+1)%3]**2+obj.size[(i+2)%3]**2)/12.) for i in range(3)]
-        current=self.angular_velocity.setdefault(oid,[0.,0.,0.])
-        for i in range(3):current[i]=max(-100.,min(100.,current[i]+values[i]/inertia[i]/60.))
+        current=self.torques.setdefault(oid,[0.,0.,0.])
+        for i in range(3):current[i]=max(-1e9,min(1e9,current[i]+values[i]))
 
     def apply_force(self, oid, force):
         """Accumulate a force for the next step; acceleration is force / mass."""
@@ -300,7 +300,7 @@ class PhysicsWorld:
     def _prune_inactive(self, active_ids):
         for mapping in (self.velocity, self.previous_position, self.previous_dt,
                         self.last_position, self._reported_velocity, self.forces,
-                        self.angular_velocity):
+                        self.angular_velocity, self.torques):
             for oid in list(mapping):
                 if oid not in active_ids:
                     mapping.pop(oid, None)
@@ -329,6 +329,12 @@ class PhysicsWorld:
         sub = dt / steps
 
         for _ in range(steps):
+            for obj in dynamic:
+                torque=self.torques.get(obj.id)
+                if torque is not None:
+                    inertia=[max(.001,obj.mass*(obj.size[(i+1)%3]**2+obj.size[(i+2)%3]**2)/12.) for i in range(3)]
+                    omega=self.angular_velocity.setdefault(obj.id,[0.,0.,0.])
+                    for i in range(3):omega[i]=max(-100.,min(100.,omega[i]+torque[i]/inertia[i]*sub))
             for obj in dynamic:
                 oid = obj.id
                 current = obj.position[:]
@@ -393,3 +399,4 @@ class PhysicsWorld:
             self._solve_dynamic_contacts(bodies,sub)
         # Forces are one-step accumulators, not permanent accelerations.
         self.forces.clear()
+        self.torques.clear()
