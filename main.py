@@ -260,7 +260,7 @@ class Editor(QMainWindow):
   for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
    part=SceneObject(name=name,kind=kind,position=[self.player.position[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
-  self.physics=PhysicsWorld(self.scene);self.touching=set()
+  self.physics=PhysicsWorld(self.scene);self.touching=set();self.jump_buffer=0.;self.coyote_timer=0.
   self.runner.scene=self.scene;self.playing=True;self.runner.run();self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
   self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.test_menu.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, Esc not bound; use the Test menu for settings and loading games")
   self.refresh_all();self.viewport.setFocus()
@@ -280,7 +280,11 @@ class Editor(QMainWindow):
   length=(move_x*move_x+move_z*move_z)**.5
   if length>0:move_x/=length;move_z/=length
   vel[0]=move_x*speed;vel[2]=move_z*speed
-  if "SPACE" in self.keys and p.id in self.physics.grounded:vel[1]=10.
+  self.jump_buffer=max(0.,self.jump_buffer-dt)
+  if p.id in self.physics.grounded:self.coyote_timer=.12
+  else:self.coyote_timer=max(0.,self.coyote_timer-dt)
+  if self.jump_buffer>0 and self.coyote_timer>0:
+   vel[1]=10.;self.physics.grounded.discard(p.id);self.jump_buffer=0.;self.coyote_timer=0.
   self.physics.step(dt);new_touching=set()
   for oid,o in self.scene.objects.items():
    if o.kind not in ("Part","Sphere","SpawnLocation"):continue
@@ -296,7 +300,9 @@ class Editor(QMainWindow):
    mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"};key=mapping.get(event.key())
    if key:
     if event.type()==QEvent.KeyPress:
-     if key not in self.keys:self.runner.dispatch("KeyPressed",None,key)
+     if key not in self.keys:
+      if key=="SPACE":self.jump_buffer=.12
+      self.runner.dispatch("KeyPressed",None,key)
      self.keys.add(key)
     else:self.keys.discard(key)
     return True
@@ -306,6 +312,7 @@ class Editor(QMainWindow):
    k=e.key();mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"}
    if k in mapping:
     key=mapping[k];self.keys.add(key)
+    if key=="SPACE":self.jump_buffer=.12
     self.runner.dispatch("KeyPressed",None,key)
     e.accept();return
   super().keyPressEvent(e)
