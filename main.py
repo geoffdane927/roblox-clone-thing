@@ -186,7 +186,9 @@ class Editor(QMainWindow):
    self.snapshot();o.run_on=value
  def run_selected_script(self):
   o=self.scene.objects.get(self.selected)
-  if o and o.kind=="Script" and self.playing:self.runner.dispatch("Manual",o.parent_id)
+  if o and o.kind=="Script" and self.playing:
+   if o.run_on=="Manual":self.runner.dispatch("Manual",o.parent_id,script_id=o.id)
+   else:self.log.appendPlainText("Set this Script's trigger to Manual before running it directly.")
   elif o and o.kind=="Script":self.log.appendPlainText("Press Test first to run a Manual-trigger script.")
  def toggle_test(self):
   if self.playing:self.stop_test()
@@ -222,7 +224,7 @@ class Editor(QMainWindow):
   for oid,o in list(self.scene.objects.items()):
    if o.kind not in ("Part","Sphere","SpawnLocation"):continue
    if oid==p.id:continue
-   if o and oid!=p.id and o.enabled and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
+   if o and oid!=p.id and o.parent_id!=p.id and o.enabled and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
     new_touching.add(oid)
     if oid not in self.touching:self.runner.dispatch("Touched",oid)
   self.touching=new_touching
