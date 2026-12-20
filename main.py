@@ -73,7 +73,7 @@ class Editor(QMainWindow):
   if it:self.selected=it.data(0,Qt.UserRole);self.viewport.select(self.selected);self.update_properties();self.load_script()
  def on_tree_double_click(self,item,col):
   oid=item.data(0,Qt.UserRole);obj=self.scene.objects.get(oid)
-  if obj and obj.kind!="Script" and self.playing:self.runner.dispatch("Clicked")
+  if obj and obj.kind!="Script" and self.playing:self.runner.dispatch("Clicked",oid)
  def update_properties(self):
   o=self.scene.objects.get(self.selected)
   vals={}
@@ -124,7 +124,7 @@ class Editor(QMainWindow):
   if self.playing:self.stop_test()
   else:self.start_test()
  def start_test(self):
-  self.play_snapshot=copy.deepcopy(self.scene.to_dict());self.player=SceneObject(name="Player",kind="Part",position=[0,4,0],size=[1.2,2,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8)
+  self.play_snapshot=copy.deepcopy(self.scene.to_dict());self.floor=SceneObject(name="PlayFloor",kind="Part",position=[0,-1,0],size=[100,1,100],color=[.28,.31,.36],anchored=True);self.scene.add(self.floor);self.player=SceneObject(name="Player",kind="Part",position=[0,4,0],size=[1.2,2,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8)
   self.scene.add(self.player);self.player_id=self.player.id;self.physics=PhysicsWorld(self.scene)
   self.runner.scene=self.scene;self.runner.run();self.playing=True;self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
   self.test_action.setText("▶ Resume / Stop");self.stop_action.setEnabled(True);self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, double-click an Explorer object to click it")
@@ -144,7 +144,7 @@ class Editor(QMainWindow):
   for oid,prev in old.items():
    if oid==p.id:continue
    o=self.scene.objects.get(oid)
-   if o and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:self.runner.dispatch("Touched")
+   if o and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:self.runner.dispatch("Touched",oid)
   self.refresh_view()
  def keyPressEvent(self,e):
   if self.playing:
