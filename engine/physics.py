@@ -44,8 +44,9 @@ class PhysicsWorld:
         dt=float(dt)
         if not math.isfinite(dt) or dt<=0:return
         dt=min(dt,.1)
-        solids=[o for o in list(self.scene.objects.values()) if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled and o.can_collide]
-        dynamic=[o for o in solids if not o.anchored]
+        bodies=[o for o in list(self.scene.objects.values()) if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled]
+        solids=[o for o in bodies if o.can_collide]
+        dynamic=[o for o in bodies if not o.anchored]
         max_speed=max((max(abs(v) for v in self.velocity.get(o.id,[0.,0.,0.])) for o in dynamic),default=0.)
         min_size=min((max(.1,min(o.size)) for o in dynamic),default=1.)
         steps=max(1,min(16,int(math.ceil(max_speed*dt/max(.05,min_size*.35)))))
