@@ -57,7 +57,7 @@ def update(dt):
     Main.Rotation = (0, Main.Rotation.y + 45 * dt, 0)
 ```
 
-The runtime exposes an object-oriented API, but Python scripts are **not sandboxed** and may access capabilities outside that API. Only run projects and scripts from sources you trust.
+Set any physical object as a pickup item with one line: `Main.Item = True`. Click it to pick it up, click again to run its `on_use()` callback, and press Q to drop it. Only one item may be held at once. Python scripts are **not sandboxed** and may access capabilities outside the intended API. Only run projects and scripts from sources you trust.
 
 ## Tests and troubleshooting
 
