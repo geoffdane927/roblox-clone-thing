@@ -6,20 +6,25 @@ class Vector3(SimpleNamespace):
  def __init__(self,x=0,y=0,z=0):super().__init__(x=float(x),y=float(y),z=float(z))
  def __iter__(self):return iter((self.x,self.y,self.z))
 class GameState:
- def __init__(self):self.Started=False;self.Touched=False;self.Clicked=False;self.GlobalClicked=False;self.Used=False;self.Damaged=False;self.Died=False;self.Spawned=False;self.CameraPosition=Vector3();self.CameraDirection=Vector3(0,0,-1);self._money=0.
+ def __init__(self):self.Started=False;self.Touched=False;self.Clicked=False;self.GlobalClicked=False;self.Used=False;self.Damaged=False;self.Died=False;self.Spawned=False;self.CameraPosition=Vector3();self.CameraDirection=Vector3(0,0,-1);self._money=0.;self._lock=threading.RLock()
  @property
- def Money(self):return self._money
+ def Money(self):
+  with self._lock:return self._money
  @Money.setter
  def Money(self,value):
   value=float(value)
   if not math.isfinite(value):raise ValueError("Money must be finite")
-  self._money=max(0.,min(1e12,value))
- def AddMoney(self,amount):self.Money=self.Money+float(amount);return self.Money
+  with self._lock:self._money=max(0.,min(1e12,value))
+ def AddMoney(self,amount):
+  amount=float(amount)
+  if not math.isfinite(amount):raise ValueError("Money amount must be finite")
+  with self._lock:self._money=max(0.,min(1e12,self._money+amount));return self._money
  def SpendMoney(self,amount):
   amount=float(amount)
   if not math.isfinite(amount) or amount<0:raise ValueError("Cost must be finite and non-negative")
-  if self.Money<amount:return False
-  self.Money-=amount;return True
+  with self._lock:
+   if self._money<amount:return False
+   self._money-=amount;return True
 class ObjectProxy:
  def __init__(self,obj,changed,scene=None,physics=None,dispatch=None):object.__setattr__(self,"_obj",obj);object.__setattr__(self,"_changed",changed);object.__setattr__(self,"_scene",scene);object.__setattr__(self,"_physics",physics);object.__setattr__(self,"_dispatch",dispatch)
  def __getattr__(self,k):
@@ -145,6 +150,7 @@ class ScriptRunner:
    if length<1e-9:raise ValueError("Projectile direction cannot be zero")
    speed=float(speed);damage=float(damage);radius=float(size)
    if not all(math.isfinite(v) for v in (speed,damage,radius)) or speed<0 or damage<0 or radius<=0:raise ValueError("Projectile settings must be finite and valid")
+   pos=[pos[i]+direction[i]/length*(radius+.7) for i in range(3)]
    obj=SceneObject(name="Projectile",kind="Sphere",position=pos,size=[radius*2]*3,color=[1.,.75,.15],anchored=False,can_collide=True,friction=0.,restitution=.1,is_projectile=True,damage=damage)
    self.scene.add(obj);self.changed()
    if self.physics:self.physics.set_velocity(obj.id,[v/length*speed for v in direction])
