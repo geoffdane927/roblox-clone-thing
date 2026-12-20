@@ -1,5 +1,5 @@
 import sys,time,copy,traceback
-from PySide6.QtCore import Qt,Signal,QTimer
+from PySide6.QtCore import Qt,Signal,QTimer,QEvent
 from PySide6.QtGui import QAction,QColor
 from PySide6.QtWidgets import *
 from engine.scene import Scene,SceneObject
@@ -18,6 +18,7 @@ class Editor(QMainWindow):
   self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts()
   self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
   self.runner=ScriptRunner(self.scene,self.scene_changed.emit,self.script_output.emit)
+  QApplication.instance().installEventFilter(self)
   self.timer=QTimer(self);self.timer.timeout.connect(self.tick)
   self.setStatusBar(QStatusBar());self.add_object("Part")
   self.statusBar().showMessage("Edit mode — create a scene, then press Test")
@@ -142,7 +143,7 @@ class Editor(QMainWindow):
   self.physics=PhysicsWorld(self.scene);self.touching=set()
   self.runner.scene=self.scene;self.runner.run();self.playing=True;self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
   self.test_action.setText("▶ Resume / Stop");self.stop_action.setEnabled(True);self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, double-click an Explorer object to click it")
-  self.refresh_all()
+  self.refresh_all();self.viewport.setFocus()
  def stop_test(self):
   if not self.playing:return
   self.timer.stop();self.runner.stop();self.scene=Scene.from_dict(self.play_snapshot);self.playing=False;self.keys=set()
@@ -168,6 +169,16 @@ class Editor(QMainWindow):
   self.touching=new_touching
   for part,offset in self.character_parts:part.position=[p.position[i]+offset[i] for i in range(3)]
   self.viewport.follow(p.position);self.refresh_view()
+ def eventFilter(self,obj,event):
+  if self.playing and event.type() in (QEvent.KeyPress,QEvent.KeyRelease):
+   mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"};key=mapping.get(event.key())
+   if key:
+    if event.type()==QEvent.KeyPress:
+     if key not in self.keys and key!="SPACE":self.runner.dispatch("KeyPressed",None,key)
+     self.keys.add(key)
+    else:self.keys.discard(key)
+    return True
+  return super().eventFilter(obj,event)
  def keyPressEvent(self,e):
   if self.playing:
    k=e.key();mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"}
