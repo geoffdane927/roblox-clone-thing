@@ -5,6 +5,7 @@ import pyqtgraph.opengl as gl
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QVector3D, QCursor, QSurfaceFormat, QMatrix4x4
 from OpenGL import GL
+from .camera import camera_forward,camera_right,camera_up
 from PySide6.QtWidgets import QLabel
 
 class SceneViewport(gl.GLViewWidget):
@@ -133,8 +134,7 @@ class SceneViewport(gl.GLViewWidget):
         """
         matrix=QMatrix4x4()
         if self.first_person:
-            yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
-            forward=QVector3D(math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch))
+            forward=QVector3D(*camera_forward(self.camera_yaw,self.camera_pitch))
             eye=QVector3D(*self._fp_position)
             matrix.lookAt(eye,eye+forward,QVector3D(0,1,0))
             return matrix
@@ -170,10 +170,9 @@ class SceneViewport(gl.GLViewWidget):
             return None
         nx=2.0*float(screen_x)/self.width()-1.0
         ny=1.0-2.0*float(screen_y)/self.height()
-        yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
-        forward=np.array([math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch)])
-        right=np.array([math.cos(yaw),0.0,math.sin(yaw)])
-        up=np.cross(right,forward);up/=max(1e-12,np.linalg.norm(up))
+        forward=np.asarray(camera_forward(self.camera_yaw,self.camera_pitch),dtype=float)
+        right=np.asarray(camera_right(self.camera_yaw),dtype=float)
+        up=np.asarray(camera_up(self.camera_yaw,self.camera_pitch),dtype=float)
         tangent=math.tan(math.radians(30.0))
         direction=forward+right*(nx*self.width()/self.height()*tangent)+up*(ny*tangent)
         direction/=max(1e-12,np.linalg.norm(direction))
@@ -216,18 +215,26 @@ class SceneViewport(gl.GLViewWidget):
         super().resizeEvent(event)
         self._position_crosshair()
 
+    def handle_game_click(self):
+        """Dispatch one first-person click through the crosshair ray and global input."""
+        if not self.first_person:
+            return None
+        target=self.raycast(self.width()*.5,self.height()*.5)
+        if target is not None:
+            self.object_clicked.emit(target)
+        # Global input is unconditional: clicking empty sky is still a click.
+        self.global_clicked.emit()
+        self._mouse_look_active=True
+        self.setFocus(Qt.MouseFocusReason)
+        self.setCursor(Qt.BlankCursor)
+        QCursor.setPos(self.mapToGlobal(self.rect().center()))
+        self._ignore_mouse_warp=True
+        return target
+
     def mousePressEvent(self,event):
         if self.first_person:
             if event.button()==Qt.LeftButton:
-                # Captured pointer is pinned to the crosshair; pick from center.
-                target=self.raycast(self.width()*.5,self.height()*.5)
-                if target is not None:self.object_clicked.emit(target)
-                self.global_clicked.emit()
-                self._mouse_look_active=True
-                self.setFocus(Qt.MouseFocusReason)
-                self.setCursor(Qt.BlankCursor)
-                QCursor.setPos(self.mapToGlobal(self.rect().center()))
-                self._ignore_mouse_warp=True
+                self.handle_game_click()
             event.accept()
             return
         super().mousePressEvent(event)
