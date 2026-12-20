@@ -27,7 +27,7 @@ python -m unittest discover -s tests -v
 - Undo/redo and single-file `.rbxpy` project save/load.
 - Explorer context menu for inserting, duplicating and deleting objects.
 - Script triggers: **Start**, **Touched**, **Clicked**, **Update**, **Manual**, and **KeyPressed**.
-- **Test** starts a temporary Play session with a simple assembled character. Use WASD to move and Space to jump. The camera follows the player. Stop restores the edit scene and discards Play-session changes.
+- **Test** starts a temporary Play session with a simple assembled character. Use WASD to move and Space to jump. Jump input has a short buffer and coyote-time window to make landing and ledge jumps more forgiving. The camera follows the player. Stop restores the edit scene and discards Play-session changes.
 - Position-based Verlet integration with acceleration, gravity, mass-aware forces and impulses, substeps, swept axis-aligned collisions, friction, restitution and grounded detection.
 - Test menu with live render-distance, lighting, grid and frame-rate settings; load a saved `.rbxpy` game directly into Test mode.
 
