@@ -10,6 +10,7 @@ class FakeViewport(QWidget):
  def rebuild(self,scene):self.scene=scene
  def select(self,object_id):self.selected=object_id
  def follow(self,position):self.camera_target=position
+ def update_positions(self,scene,object_ids):self.updated_ids=list(object_ids)
 
 class EditorSmokeTests(unittest.TestCase):
  @classmethod
