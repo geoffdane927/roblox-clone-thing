@@ -35,6 +35,14 @@ class SceneValidationTests(unittest.TestCase):
  def test_invalid_object_id_is_skipped(self):
   s=Scene.from_dict({"objects":[{"id":["bad"],"kind":"Part"},{"id":"good","kind":"Part"}]})
   self.assertIn("good",s.objects);self.assertEqual(len(s.objects),2)
+ def test_deep_parent_chain_deserializes_and_deletes(self):
+  rows=[];parent="workspace"
+  for i in range(5000):
+   oid="node"+str(i);rows.append({"id":oid,"kind":"Script","parent_id":parent});parent=oid
+  s=Scene.from_dict({"objects":rows})
+  self.assertEqual(len(s.descendants("node0")),4999)
+  s.remove("node0")
+  self.assertEqual(len(s.objects),1)
  def test_oversized_scene_is_rejected(self):
   with self.assertRaises(ValueError):Scene.from_dict({"objects":[{}]*50001})
 if __name__=="__main__":unittest.main()
