@@ -116,7 +116,7 @@ class Scene:
         if obj.id in self.objects: obj.id=uid()
         obj.parent_id=parent_id;self.objects[obj.id]=obj
         return obj
-    def children(self,parent_id): return [o for o in self.objects.values() if o.parent_id==parent_id]
+    def children(self,parent_id): return [o for o in list(self.objects.values()) if o.parent_id==parent_id]
     def descendants(self,oid):
         if not isinstance(oid,str) or oid not in self.objects:return []
         by_parent={}
@@ -135,11 +135,11 @@ class Scene:
         for key in removed:self.objects.pop(key,None)
         # Constraints are owned by endpoint A and reference endpoint B. Removing
         # either endpoint must remove the now-orphaned constraint.
-        orphaned=[key for key,obj in self.objects.items() if obj.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring") and (obj.parent_id in removed or obj.connected_to in removed)]
+        orphaned=[key for key,obj in list(self.objects.items()) if obj.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring") and (obj.parent_id in removed or obj.connected_to in removed)]
         for key in orphaned:
             removed.update(self.descendants(key));removed.add(key)
         for key in removed:self.objects.pop(key,None)
-    def to_dict(self):return {"format":"pystudio-scene","version":2,"objects":[o.to_dict() for o in self.objects.values()]}
+    def to_dict(self):return {"format":"pystudio-scene","version":2,"objects":[o.to_dict() for o in list(self.objects.values())]}
     @classmethod
     def from_dict(cls,data):
         if not isinstance(data,dict): raise ValueError("Scene data must be an object")
