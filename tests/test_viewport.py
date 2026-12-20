@@ -35,4 +35,19 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertFalse(viewport.meshes[near.id].visible())
   viewport.close()
 
+
+ def test_constraint_guides_render_and_update_with_scene(self):
+  viewport=SceneViewport();scene=Scene()
+  a=scene.add(SceneObject(name="Anchor",position=[0,0,0]))
+  b=scene.add(SceneObject(name="Body",position=[5,0,0]))
+  rope=scene.add(SceneObject(kind="Rope",connected_to=b.id,length=5.),a.id)
+  viewport.rebuild(scene)
+  self.assertIn(rope.id,viewport.constraint_items)
+  first=viewport.constraint_items[rope.id]
+  rope.kind="Spring";viewport.update_positions(scene,[a.id,b.id])
+  self.assertIs(viewport.constraint_items[rope.id],first)
+  scene.remove(rope.id);viewport.rebuild(scene)
+  self.assertNotIn(rope.id,viewport.constraint_items)
+  viewport.close()
+
 if __name__=="__main__":unittest.main()
