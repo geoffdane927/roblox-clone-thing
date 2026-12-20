@@ -22,19 +22,32 @@ class ViewportSyncTests(unittest.TestCase):
   viewport.close()
 
 
- def test_graphics_settings_control_culling_lighting_and_grid(self):
+ def test_graphics_settings_control_culling_and_lighting_without_grid(self):
   viewport=SceneViewport();scene=Scene();near=scene.add(SceneObject(name="Near"));far=scene.add(SceneObject(name="Far",position=[500,0,0]))
   viewport.set_graphics_settings({"render_distance":100,"lighting":False,"grid":False})
   viewport.rebuild(scene)
   self.assertTrue(viewport.meshes[near.id].visible())
   self.assertFalse(viewport.meshes[far.id].visible())
-  self.assertFalse(viewport.grid.visible())
+  self.assertNotIn("grid",viewport.graphics_settings)
+  self.assertFalse(hasattr(viewport,"grid"))
   self.assertFalse(viewport.graphics_settings["lighting"])
   viewport.follow([450,0,0])
   self.assertTrue(viewport.meshes[far.id].visible())
   self.assertFalse(viewport.meshes[near.id].visible())
   viewport.close()
 
+
+ def test_first_person_camera_tracks_eye_position_and_clamps_pitch(self):
+  viewport=SceneViewport()
+  viewport.enter_first_person()
+  viewport.set_first_person_camera([1,2,3],90,120)
+  self.assertTrue(viewport.first_person)
+  self.assertEqual(viewport.camera_yaw,90)
+  self.assertEqual(viewport.camera_pitch,85)
+  self.assertAlmostEqual(viewport.opts["distance"],0.05,places=4)
+  viewport.exit_first_person()
+  self.assertFalse(viewport.first_person)
+  viewport.close()
 
  def test_constraint_guides_render_and_update_with_scene(self):
   viewport=SceneViewport();scene=Scene()
