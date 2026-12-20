@@ -41,10 +41,18 @@ class Editor(QMainWindow):
   buttons=QDialogButtonBox(QDialogButtonBox.Apply|QDialogButtonBox.Cancel)
   buttons.button(QDialogButtonBox.Apply).clicked.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
   if dialog.exec()!=QDialog.Accepted:return
-  self.graphics_settings={"render_distance":distance.value(),"lighting":lighting.isChecked(),"grid":grid.isChecked(),"fps":int(fps.currentText())}
-  self.viewport.set_graphics_settings(self.graphics_settings)
-  self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])))
+  self.apply_graphics_settings({"render_distance":distance.value(),"lighting":lighting.isChecked(),"grid":grid.isChecked(),"fps":int(fps.currentText())})
   self.statusBar().showMessage("Graphics settings applied")
+
+ def apply_graphics_settings(self,settings):
+  try:distance=int(settings.get("render_distance",250))
+  except (AttributeError,TypeError,ValueError,OverflowError):distance=250
+  try:fps=int(settings.get("fps",60))
+  except (AttributeError,TypeError,ValueError,OverflowError):fps=60
+  if fps not in (30,60,120):fps=60
+  self.graphics_settings={"render_distance":max(25,min(2000,distance)),"lighting":bool(settings.get("lighting",True)),"grid":bool(settings.get("grid",True)),"fps":fps}
+  self.viewport.set_graphics_settings(self.graphics_settings)
+  self.timer.setInterval(max(1,round(1000/fps)))
 
  def load_game_file(self):
   path=QFileDialog.getOpenFileName(self,"Load game file","","PyStudio Game (*.rbxpy);;All files (*)")[0]
