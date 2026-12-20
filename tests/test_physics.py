@@ -40,6 +40,11 @@ class PhysicsTests(unittest.TestCase):
   with self.assertRaises(ValueError):world.set_velocity("missing",[1,2])
   with self.assertRaises(ValueError):world.set_velocity("missing",[1,float("inf"),3])
   with self.assertRaises(ValueError):world.set_velocity("missing",None)
+ def test_removed_body_state_is_pruned(self):
+  scene=Scene();body=scene.add(SceneObject(anchored=False))
+  world=PhysicsWorld(scene);world.set_velocity(body.id,[1,0,0]);world.grounded.add(body.id)
+  scene.remove(body.id);world.step(1/60)
+  self.assertNotIn(body.id,world.velocity);self.assertNotIn(body.id,world.grounded)
  def test_invalid_gravity_is_rejected(self):
   with self.assertRaises(ValueError):PhysicsWorld(Scene(),gravity=(0,float("nan"),0))
   with self.assertRaises(ValueError):PhysicsWorld(Scene(),gravity=(0,1))
