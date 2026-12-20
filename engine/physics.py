@@ -183,15 +183,13 @@ class PhysicsWorld:
         projection=sum(omega[i]*axis[i] for i in range(3))*sign
         delta=max(-joint.max_torque/inertia*dt,min(joint.max_torque/inertia*dt,target-projection))
         for i in range(3):omega[i]+=axis[i]*delta*sign
-        for i in range(3):
-            driven.rotation[i]=(driven.rotation[i]+math.degrees(omega[i]*dt))%360.
         angle=self.joint_angles.get(joint.id,0.)+math.degrees((projection+delta)*dt)
         self.joint_angles[joint.id]=angle
         if joint.limits_enabled:
             clamped=max(joint.lower_limit,min(joint.upper_limit,angle))
             if clamped!=angle:
-                correction=math.radians(clamped-angle)
-                for i in range(3):driven.rotation[i]=(driven.rotation[i]+math.degrees(axis[i]*correction*sign))%360.
+                self.joint_angles[joint.id]=clamped
+                # Remove angular velocity pushing farther through the stop.
                 for i in range(3):omega[i]-=axis[i]*delta*sign
 
     def solve_constraints(self,dt,iterations=8):
@@ -218,8 +216,9 @@ class PhysicsWorld:
                 elif joint.kind=="Spring":
                     error=distance-joint.length
                     if abs(error)<1e-7:continue
-                    alpha=1.0/(max(0.0,joint.stiffness)*dt*dt+1e-9)
-                    correction=error/(1.0+alpha*total)
+                    # Distribute a timestep-dependent compliance over iterations.
+                    fraction=1.0-math.exp(-max(0.0,joint.stiffness)*dt*dt)
+                    correction=error*fraction/max(1,iterations)
                     # Damping removes velocity along the spring direction.
                     va=self.velocity.setdefault(a.id,[0.,0.,0.]);vb=self.velocity.setdefault(b.id,[0.,0.,0.])
                     relative=sum((vb[i]-va[i])*delta[i]/distance for i in range(3))
@@ -235,6 +234,12 @@ class PhysicsWorld:
                     shift=delta[i]/distance*correction
                     if wa:a.position[i]+=shift*wa/total
                     if wb:b.position[i]-=shift*wb/total
+        # Integrate angular velocity after motor impulses have been applied.
+        for obj in self.scene.objects.values():
+            if self._inverse_mass(obj)<=0:continue
+            omega=self.angular_velocity.get(obj.id)
+            if omega is not None:
+                for i in range(3):obj.rotation[i]=(obj.rotation[i]+math.degrees(omega[i]*dt))%360.
         # Keep Verlet history consistent with positional corrections.
         for obj in self.scene.objects.values():
             if self._inverse_mass(obj)<=0:continue
@@ -266,6 +271,16 @@ class PhysicsWorld:
                         restitution=min(a.restitution,b.restitution)
                         impulse=-(1.+restitution)*relative/total
                         va[axis]+=impulse*wa*direction;vb[axis]-=impulse*wb*direction
+                        # Coulomb-like tangential friction, capped by normal impulse.
+                        tangent=[va[i]-vb[i] for i in range(3)];tangent[axis]=0.
+                        tl=math.sqrt(sum(x*x for x in tangent))
+                        if tl>1e-9:
+                            mu=math.sqrt(max(0.,a.friction)*max(0.,b.friction))
+                            jt=min(tl/total,mu*abs(impulse))
+                            for i in range(3):
+                                if i!=axis:
+                                    change=tangent[i]/tl*jt
+                                    va[i]-=change*wa;vb[i]+=change*wb
             for obj in dynamic:
                 oid=obj.id;v=self.velocity.get(oid)
                 if v is not None:
