@@ -1,4 +1,5 @@
 """3D viewport widgets."""
+import math
 import numpy as np
 import pyqtgraph.opengl as gl
 from PySide6.QtCore import Qt
@@ -13,6 +14,7 @@ class SceneViewport(gl.GLViewWidget):
         self.grid=gl.GLGridItem(); self.grid.setSize(40,40); self.grid.setSpacing(1,1); self.addItem(self.grid)
         self.meshes={}; self._mesh_state={}; self.selected=None; self._scene=None
         self.graphics_settings={"render_distance":250,"lighting":True,"grid":True}
+        self.constraint_items={}
         axis=gl.GLAxisItem(); axis.setSize(3,3,3); self.addItem(axis)
     def _cube(self, size):
         x,y,z=[max(.02,float(v))/2 for v in size]
@@ -69,6 +71,55 @@ class SceneViewport(gl.GLViewWidget):
             self._apply_transform(item,obj)
             item.setVisible(self._within_render_distance(obj))
             self._set_item_color(obj.id,obj)
+        self._sync_constraints(scene)
+
+    @staticmethod
+    def _rotate_vector(rotation,vector):
+        x,y,z=np.radians(rotation);cx,sx=np.cos(x),np.sin(x);cy,sy=np.cos(y),np.sin(y);cz,sz=np.cos(z),np.sin(z)
+        vx,vy,vz=[float(n) for n in vector]
+        vy,vz=cx*vy-sx*vz,sx*vy+cx*vz
+        vx,vz=cy*vx+sy*vz,-sy*vx+cy*vz
+        return np.array([cz*vx-sz*vy,sz*vx+cz*vy,vz],dtype=float)
+
+    def _sync_constraints(self,scene):
+        kinds=("Hinge","Motor","BallSocket","Weld","Rope","Spring")
+        desired={o.id:o for o in scene.objects.values() if o.kind in kinds and o.enabled}
+        for oid in list(self.constraint_items):
+            if oid not in desired:
+                self.removeItem(self.constraint_items.pop(oid))
+        colors={"Hinge":(0.25,.8,1.,1.),"Motor":(1.,.35,.8,1.),"BallSocket":(.4,1.,.7,1.),"Weld":(.8,.8,.85,1.),"Rope":(1.,.8,.25,1.),"Spring":(1.,.45,.15,1.)}
+        for oid,joint in desired.items():
+            a=scene.objects.get(joint.parent_id);b=scene.objects.get(joint.connected_to)
+            if a is None or b is None or not a.enabled or not b.enabled:
+                if oid in self.constraint_items:self.constraint_items[oid].setVisible(False)
+                continue
+            pa=np.array(a.position,dtype=float)+self._rotate_vector(a.rotation,joint.attachment_a)
+            pb=np.array(b.position,dtype=float)+self._rotate_vector(b.rotation,joint.attachment_b)
+            if joint.kind in ("Hinge","Motor"):
+                axis=self._rotate_vector(a.rotation,joint.axis);norm=np.linalg.norm(axis)
+                axis=axis/norm if norm>1e-9 else np.array([0.,1.,0.])
+                center=(pa+pb)*.5
+                points=np.array([center-axis*.65,center+axis*.65])
+            elif joint.kind=="Spring":
+                delta=pb-pa;norm=np.linalg.norm(delta)
+                if norm<1e-8:direction=np.array([1.,0.,0.]);norm=1.
+                else:direction=delta/norm
+                reference=np.array([0.,1.,0.]) if abs(direction[1])<.9 else np.array([1.,0.,0.])
+                side=np.cross(direction,reference);side/=max(1e-9,np.linalg.norm(side))
+                points=[]
+                for i in range(25):
+                    t=i/24.;wave=np.sin(t*math.pi*12.)*.18 if 0<i<24 else 0.
+                    points.append(pa+delta*t+side*wave)
+                points=np.array(points)
+            else:points=np.array([pa,pb])
+            visible=self._within_render_distance(a) and self._within_render_distance(b)
+            item=self.constraint_items.get(oid)
+            if item is None:
+                item=gl.GLLinePlotItem(pos=points,color=colors[joint.kind],width=2,antialias=True,mode="line_strip")
+                self.addItem(item);self.constraint_items[oid]=item
+            else:item.setData(pos=points,color=colors[joint.kind],width=2,antialias=True,mode="line_strip")
+            item.setVisible(visible)
+
     def _apply_transform(self,item,obj):
         item.resetTransform()
         if obj.kind=="Sphere":item.scale(max(.02,obj.size[0])/2,max(.02,obj.size[1])/2,max(.02,obj.size[2])/2)
@@ -83,6 +134,7 @@ class SceneViewport(gl.GLViewWidget):
             if obj is not None and item is not None and obj.enabled:
                 self._apply_transform(item,obj)
                 item.setVisible(self._within_render_distance(obj))
+        self._sync_constraints(scene)
     def _set_item_color(self,object_id,obj):
         item=self.meshes.get(object_id)
         if item is None:return
