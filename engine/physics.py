@@ -9,6 +9,7 @@ class PhysicsWorld:
         self.gravity=tuple(max(-10000.,min(10000.,x)) for x in self.gravity)
         self.velocity={};self.grounded=set()
     def set_velocity(self,oid,value):
+        if not isinstance(oid,str) or not oid:raise ValueError("Body id must be a non-empty string")
         try:v=[float(x) for x in value]
         except (TypeError,ValueError,OverflowError) as exc:raise ValueError("Velocity must be three finite values") from exc
         if len(v)!=3 or not all(math.isfinite(x) for x in v):raise ValueError("Velocity must be three finite values")
