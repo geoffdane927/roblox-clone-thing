@@ -131,4 +131,11 @@ class ScriptRuntimeTests(unittest.TestCase):
   proxy.Length=-5.
   self.assertEqual(joint.length,0.)
 
+
+ def test_touch_callback_can_receive_arbitrary_contact_object(self):
+  other=self.scene.add(SceneObject(name="OtherPart"))
+  self.add_script("Touched","def on_touch(other):\n print('touched:', other.Name)\n")
+  self.runner.run();self.runner.dispatch("Touched",self.parent.id,ObjectProxy(other,lambda:None,self.scene))
+  self.assertTrue(any("touched: OtherPart" in line for line in self.output))
+
 if __name__=="__main__":unittest.main()
