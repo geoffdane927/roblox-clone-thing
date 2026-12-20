@@ -108,6 +108,22 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.assertEqual(self.parent.name,"Door")
   self.assertEqual(self.parent.position,[1e7,-1e7,0.])
 
+ def test_item_property_is_exposed_and_persisted_on_proxy(self):
+  proxy=ObjectProxy(self.parent,lambda:None,self.scene);proxy.Item=True
+  self.assertTrue(self.parent.is_item);self.assertIs(proxy.Item,True)
+
+ def test_global_click_and_use_triggers(self):
+  self.add_script("GlobalClicked","def on_global_click():\n print('global:', game.GlobalClicked)\n")
+  self.add_script("Used","def on_use():\n print('used:', game.Used)\n")
+  self.runner.run();self.runner.dispatch("GlobalClicked");self.runner.dispatch("Used",self.parent.id)
+  self.assertTrue(any("global: True" in line for line in self.output))
+  self.assertTrue(any("used: True" in line for line in self.output))
+
+ def test_game_started_condition_is_available_in_any_callback(self):
+  self.add_script("Touched","def on_touch(other):\n if game.Started and game.Touched:\n  print('touch senses active')\n")
+  self.runner.run();self.runner.dispatch("Touched",self.parent.id)
+  self.assertTrue(any("touch senses active" in line for line in self.output))
+
  def test_proxy_exposes_customizable_constraint_properties(self):
   body=self.scene.add(SceneObject(name="DoorBody"))
   joint=self.scene.add(SceneObject(name="Spring",kind="Spring",connected_to=body.id),self.parent.id)
