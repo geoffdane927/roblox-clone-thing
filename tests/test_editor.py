@@ -55,6 +55,14 @@ class EditorSmokeTests(unittest.TestCase):
   self.editor.stop_test()
   self.assertFalse(self.editor.playing)
   self.assertEqual(set(self.editor.scene.objects),before)
+ def test_runtime_script_updates_explorer_and_locks_properties(self):
+  parent=self.editor.scene.objects[self.editor.selected]
+  self.editor.scene.add(SceneObject(name="Rename",kind="Script",run_on="Start",script="def on_start():\\n Main.Name='RuntimeName'\\n"),parent.id)
+  self.editor.refresh_all();self.editor.start_test()
+  self.assertEqual(parent.name,"RuntimeName")
+  self.assertFalse(self.editor.fields["x"].isEnabled())
+  self.assertIn("RuntimeName",[self.editor.tree.topLevelItem(0).child(i).text(0) for i in range(self.editor.tree.topLevelItem(0).childCount())])
+  self.editor.stop_test()
  def test_explorer_build_handles_deep_hierarchies(self):
   parent=self.editor.scene.root_id
   for i in range(1200):
