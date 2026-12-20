@@ -9,6 +9,16 @@ MAX_PROJECT_BYTES=64*1024*1024
 MAX_ENTRIES=10000
 
 def save_project(path,scene):
+    if not isinstance(scene,Scene):raise TypeError("Expected a Scene")
+    raw_scene=scene.to_dict()
+    if any(key!=obj.id for key,obj in scene.objects.items()):raise ValueError("Scene object map contains mismatched identifiers")
+    validated_scene=Scene.from_dict(raw_scene)
+    try:
+        raw_signature=json.dumps(raw_scene,sort_keys=True,allow_nan=False)
+        valid_signature=json.dumps(validated_scene.to_dict(),sort_keys=True,allow_nan=False)
+    except (TypeError,ValueError,OverflowError) as exc:raise ValueError("Scene contains invalid values") from exc
+    if raw_signature!=valid_signature:raise ValueError("Scene contains invalid or inconsistent objects")
+    scene=validated_scene
     script_count=sum(1 for obj in scene.objects.values() if obj.kind=="Script")
     if 1+script_count>MAX_ENTRIES:raise ValueError("Project contains too many entries")
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
