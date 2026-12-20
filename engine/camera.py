@@ -22,3 +22,18 @@ def camera_up(yaw_degrees, pitch_degrees=0.0):
         right[2]*forward[0]-right[0]*forward[2],
         right[0]*forward[1]-right[1]*forward[0],
     )
+
+
+def camera_relative_position(position, yaw_degrees, pitch_degrees=0.0,
+                             distance=1.35, right_offset=0.38,
+                             up_offset=-0.28, eye_height=1.15):
+    """Return a camera-relative held-item position in world XYZ coordinates."""
+    origin=tuple(float(v) for v in position)
+    if len(origin)!=3:
+        raise ValueError("Position must contain three coordinates")
+    forward=camera_forward(yaw_degrees,pitch_degrees)
+    right=camera_right(yaw_degrees)
+    up=camera_up(yaw_degrees,pitch_degrees)
+    return tuple(origin[i]+(eye_height if i==1 else 0.0)
+                 +forward[i]*distance+right[i]*right_offset+up[i]*up_offset
+                 for i in range(3))
