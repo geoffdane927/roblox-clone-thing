@@ -401,7 +401,7 @@ class Editor(QMainWindow):
    self.floor=SceneObject(name="PlayFloor",kind="Part",position=[base[0],base[1]-.5,base[2]],size=[100,1,100],color=[.28,.31,.36],anchored=True)
    self.scene.add(self.floor)
   self.player=SceneObject(name="Player",kind="Part",position=[base[0],support_top+1.31,base[2]],size=[1.2,2.6,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=0.,transparency=1.)
-  self.scene.add(self.player);self.player_id=self.player.id;self.character_parts=[]
+  self.scene.add(self.player);self.player_id=self.player.id;self.spawn_position=self.player.position[:];self.character_parts=[]
   for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
    part=SceneObject(name=name,kind=kind,position=[self.player.position[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
@@ -420,6 +420,19 @@ class Editor(QMainWindow):
  def _tick_impl(self):
   dt=min(.05,time.monotonic()-self.last_tick);self.last_tick=time.monotonic();p=self.scene.objects.get(self.player_id)
   if not p:return
+  # Recover from an unbounded fall if a level has no reachable floor. This is
+  # deliberately far below normal build space, so ordinary negative Y levels
+  # remain usable. Rebase every Verlet cache to avoid a huge stale velocity.
+  if any(not math.isfinite(v) for v in p.position) or p.position[1] < -500.0 or max(abs(v) for v in p.position)>1e6:
+   p.position=self.spawn_position[:]
+   self.physics.velocity[p.id]=[0.,0.,0.]
+   self.physics._reported_velocity[p.id]=[0.,0.,0.]
+   self.physics.previous_position[p.id]=p.position[:]
+   self.physics.previous_dt[p.id]=max(dt,1e-6)
+   self.physics.last_position[p.id]=p.position[:]
+   self.physics.grounded.discard(p.id)
+   self.jump_buffer=0.;self.coyote_timer=0.
+   self.write_log("Player respawned: fell below the safety boundary.")
   self.camera_yaw=self.viewport.camera_yaw;self.camera_pitch=self.viewport.camera_pitch
   vel=self.physics.velocity.setdefault(p.id,[0.,0.,0.]);speed=14. if "SHIFT" in self.keys else 8.
   move_x=("D" in self.keys)-("A" in self.keys);move_z=("S" in self.keys)-("W" in self.keys)
