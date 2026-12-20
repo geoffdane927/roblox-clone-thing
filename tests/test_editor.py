@@ -214,4 +214,18 @@ class EditorSmokeTests(unittest.TestCase):
   world=__import__("engine.physics",fromlist=["PhysicsWorld"]).PhysicsWorld._rotate_offset(rotation,local)
   for actual,expected in zip(world,vector):self.assertAlmostEqual(actual,expected,places=6)
 
+
+ def test_duplicate_assembly_remaps_internal_joint_endpoints(self):
+  root=self.editor.scene.objects[self.editor.selected]
+  root.name="Assembly"
+  child=self.editor.scene.add(SceneObject(name="Child",position=[3,0,0]),root.id)
+  joint=self.editor.scene.add(SceneObject(kind="Rope",connected_to=child.id,length=3.),root.id)
+  self.editor.duplicate_selected()
+  clone_root=self.editor.scene.objects[self.editor.selected]
+  clone_ids=self.editor.scene.descendants(clone_root.id)
+  clone_joint=next(self.editor.scene.objects[oid] for oid in clone_ids if self.editor.scene.objects[oid].kind=="Rope")
+  clone_child=self.editor.scene.objects[clone_joint.connected_to]
+  self.assertNotEqual(clone_child.id,child.id)
+  self.assertEqual(clone_child.parent_id,clone_root.id)
+
 if __name__=="__main__":unittest.main()
