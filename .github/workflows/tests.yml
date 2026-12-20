@@ -11,6 +11,7 @@ jobs:
         with:
           python-version: "3.11"
           cache: "pip"
+      - run: sudo apt-get update && sudo apt-get install -y libegl1 libgl1
       - run: python -m pip install -r requirements.txt
       - run: python -m compileall -q .
       - name: Run engine and editor tests
