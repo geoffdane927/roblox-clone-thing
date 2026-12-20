@@ -6,9 +6,10 @@ class PhysicsWorld:
         if len(self.gravity)!=3 or not all(math.isfinite(x) for x in self.gravity):raise ValueError("Gravity must be three finite values")
         self.velocity={};self.grounded=set()
     def set_velocity(self,oid,value):
-        v=[float(x) for x in value]
+        try:v=[float(x) for x in value]
+        except (TypeError,ValueError,OverflowError) as exc:raise ValueError("Velocity must be three finite values") from exc
         if len(v)!=3 or not all(math.isfinite(x) for x in v):raise ValueError("Velocity must be three finite values")
-        self.velocity[oid]=v
+        self.velocity[oid]=[max(-10000.,min(10000.,x)) for x in v]
     @staticmethod
     def half(o):return [max(.02,float(v))/2 for v in o.size]
     def overlaps_other_axes(self,a,b,axis):
@@ -25,6 +26,20 @@ class PhysicsWorld:
             elif delta<0 and old-half[axis]>=high-1e-7 and target-half[axis]<high:
                 obj.position[axis]=max(obj.position[axis],high+half[axis]);hit=True
         return hit
+    def resolve_overlaps(self,obj,solids):
+        """Push a body out of pre-existing penetrations before integrating."""
+        ah=self.half(obj)
+        for other in solids:
+            if other.id==obj.id or not other.enabled or not other.can_collide:continue
+            bh=self.half(other)
+            penetration=[ah[i]+bh[i]-abs(obj.position[i]-other.position[i]) for i in range(3)]
+            if min(penetration)<=0:continue
+            axis=min(range(3),key=lambda i:penetration[i])
+            direction=1. if obj.position[axis]>=other.position[axis] else -1.
+            obj.position[axis]+=direction*(penetration[axis]+1e-7)
+            velocity=self.velocity.setdefault(obj.id,[0.,0.,0.])
+            if velocity[axis]*direction<0:velocity[axis]=0.
+            if axis==1 and direction>0:self.grounded.add(obj.id)
     def step(self,dt):
         dt=float(dt)
         if not math.isfinite(dt) or dt<=0:return
@@ -38,10 +53,12 @@ class PhysicsWorld:
         for _ in range(steps):
             for obj in dynamic:
                 v=self.velocity.setdefault(obj.id,[0.,0.,0.]);self.grounded.discard(obj.id)
+                self.resolve_overlaps(obj,solids)
                 for axis in (0,2,1):
                     v[axis]+=self.gravity[axis]*obj.gravity_scale*sub
                     if self.move_axis(obj,axis,v[axis]*sub,solids):
                         if axis==1 and v[axis]<0:self.grounded.add(obj.id);v[axis]=max(0.,-v[axis]*obj.restitution)
                         else:v[axis]=0.
+                obj.position=[max(-1e7,min(1e7,x)) for x in obj.position]
                 if obj.id in self.grounded:
-                    damp=max(0.,1.-obj.friction*sub*6);v[0]*=damp;v[2]*=damp
+                    damp=max(0.,1.-min(1000.,obj.friction)*sub*6);v[0]*=damp;v[2]*=damp
