@@ -1,0 +1,56 @@
+import os
+os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
+import unittest
+from PySide6.QtWidgets import QApplication
+from main import Editor
+from engine.scene import SceneObject
+
+class EditorSmokeTests(unittest.TestCase):
+ @classmethod
+ def setUpClass(cls):
+  cls.app=QApplication.instance() or QApplication([])
+ def setUp(self):
+  self.editor=Editor()
+ def tearDown(self):
+  self.editor.close()
+  self.app.removeEventFilter(self.editor)
+  self.app.processEvents()
+ def test_default_scene_and_inserted_script_hierarchy(self):
+  self.assertIn(self.editor.selected,self.editor.scene.objects)
+  part=self.editor.scene.objects[self.editor.selected]
+  script=self.editor.scene.add(SceneObject(name="Logic",kind="Script"),part.id)
+  self.editor.refresh_all()
+  self.assertEqual(script.parent_id,part.id)
+  self.assertEqual(self.editor.tree.topLevelItem(0).childCount(),1)
+ def test_duplicate_undo_redo_and_delete(self):
+  original=self.editor.scene.objects[self.editor.selected]
+  self.editor.duplicate_selected()
+  duplicate=self.editor.scene.objects[self.editor.selected]
+  self.assertEqual(duplicate.name,original.name+" Copy")
+  self.editor.undo()
+  self.assertNotIn(duplicate.id,self.editor.scene.objects)
+  self.editor.redo()
+  self.assertEqual(len([o for o in self.editor.scene.objects.values() if o.name.endswith("Copy")]),1)
+  self.editor.delete_selected()
+  self.assertEqual(self.editor.selected,self.editor.scene.root_id)
+ def test_unchanged_properties_do_not_create_undo_entry(self):
+  before=len(self.editor.undo_stack)
+  self.editor.apply_properties()
+  self.assertEqual(len(self.editor.undo_stack),before)
+ def test_play_stop_restores_edit_scene(self):
+  before=set(self.editor.scene.objects)
+  self.editor.start_test()
+  self.assertTrue(self.editor.playing)
+  self.assertIn(self.editor.player_id,self.editor.scene.objects)
+  self.editor.stop_test()
+  self.assertFalse(self.editor.playing)
+  self.assertEqual(set(self.editor.scene.objects),before)
+ def test_explorer_build_handles_deep_hierarchies(self):
+  parent=self.editor.scene.root_id
+  for i in range(1200):
+   obj=self.editor.scene.add(SceneObject(name="Node"+str(i),kind="Script"),parent)
+   parent=obj.id
+  self.editor.refresh_all()
+  self.assertEqual(self.editor.tree.topLevelItem(0).childCount(),1)
+
+if __name__=="__main__":unittest.main()
