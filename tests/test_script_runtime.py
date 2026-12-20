@@ -31,6 +31,14 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.runner.run();self.runner.dispatch("Manual",self.parent.id,script_id=first.id)
   self.assertTrue(any("first" in x for x in self.output))
   self.assertFalse(any("second" in x for x in self.output))
+ def test_global_clicked_trigger_runs_without_target(self):
+  self.add_script("GlobalClicked","def on_global_click():\n print('global click fired')\n")
+  self.runner.run();self.runner.dispatch("GlobalClicked",None)
+  self.assertTrue(any("global click fired" in line for line in self.output))
+ def test_clicked_trigger_targets_the_part_under_crosshair(self):
+  self.add_script("Clicked","def on_click():\n print('part click fired')\n")
+  self.runner.run();self.runner.dispatch("Clicked",self.parent.id)
+  self.assertTrue(any("part click fired" in line for line in self.output))
  def test_key_pressed_callback_receives_key(self):
   self.add_script("KeyPressed","def on_key(key):\n print('key:', key)\n")
   self.runner.run();self.runner.dispatch("KeyPressed",None,"W")
