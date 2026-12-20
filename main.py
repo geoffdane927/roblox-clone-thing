@@ -94,7 +94,15 @@ class Editor(QMainWindow):
    stack.extend(reversed(rows))
   ri.setExpanded(True);self._loading=False;self.refresh_view()
   self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id)
- def refresh_view(self):self.viewport.rebuild(self.scene)
+ def refresh_view(self):
+  self.viewport.rebuild(self.scene)
+  stack=[self.tree.topLevelItem(i) for i in range(self.tree.topLevelItemCount())]
+  while stack:
+   item=stack.pop();oid=item.data(0,Qt.UserRole);obj=self.scene.objects.get(oid)
+   if obj is not None:
+    item.setText(0,obj.name);item.setText(1,obj.kind)
+   stack.extend(item.child(i) for i in range(item.childCount()))
+  if self.selected in self.scene.objects:self.update_properties()
  def select(self,oid):
   self.selected=oid;self.viewport.select(oid);self.update_properties();self.load_script()
   for it in self.tree.findItems("",Qt.MatchContains|Qt.MatchRecursive,0):
@@ -111,13 +119,13 @@ class Editor(QMainWindow):
   vals={}
   if o:vals={"name":o.name,"x":o.position[0],"y":o.position[1],"z":o.position[2],"rx":o.rotation[0],"ry":o.rotation[1],"rz":o.rotation[2],"sx":o.size[0],"sy":o.size[1],"sz":o.size[2],"mass":o.mass,"gravity_scale":o.gravity_scale,"friction":o.friction,"restitution":o.restitution,"transparency":o.transparency,"anchored":o.anchored,"can_collide":o.can_collide,"enabled":o.enabled}
   for k,w in self.fields.items():
-   w.blockSignals(True);w.setEnabled(bool(o) and o.kind!="Workspace")
+   w.blockSignals(True);w.setEnabled(bool(o) and o.kind!="Workspace" and not self.playing)
    if k in vals:
     if k=="name":w.setText(vals[k])
     elif k in ("anchored","can_collide","enabled"):w.setChecked(vals[k])
     else:w.setValue(vals[k])
    w.blockSignals(False)
-  self.color_button.setEnabled(bool(o) and o.kind!="Workspace")
+  self.color_button.setEnabled(bool(o) and o.kind!="Workspace" and not self.playing)
   if o:self.color_button.setText("Color: "+", ".join(f"{x:.2f}" for x in o.color))
  def apply_properties(self,*_):
   o=self.scene.objects.get(self.selected)
