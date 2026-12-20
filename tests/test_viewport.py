@@ -81,6 +81,19 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertIn(visible.id,viewport.meshes)
   viewport.close()
 
+ def test_first_person_hides_player_collision_body_even_when_selected(self):
+  viewport=SceneViewport();scene=Scene()
+  player=scene.add(SceneObject(name="Player",transparency=0.0,anchored=False))
+  viewport.rebuild(scene)
+  self.assertIn(player.id,viewport.meshes)
+  viewport.enter_first_person([player.id])
+  self.assertFalse(viewport.meshes[player.id].isVisible())
+  viewport.select(player.id)
+  self.assertFalse(viewport.meshes[player.id].isVisible())
+  viewport.exit_first_person()
+  self.assertTrue(viewport.meshes[player.id].isVisible())
+  viewport.close()
+
  def test_first_person_hides_local_character_and_restores_it_on_exit(self):
   viewport=SceneViewport();scene=Scene()
   player=scene.add(SceneObject(name="Player",transparency=1.0))
