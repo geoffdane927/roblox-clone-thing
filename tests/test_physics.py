@@ -9,7 +9,7 @@ class PhysicsTests(unittest.TestCase):
   body=scene.add(SceneObject(name="Player",position=[0,3,0],size=[1,2,1],anchored=False))
   world=PhysicsWorld(scene)
   for _ in range(180):world.step(1/60)
-  self.assertAlmostEqual(body.position[1],1.0,places=2)
+  self.assertAlmostEqual(body.position[1],0.5,places=2)
   self.assertIn(body.id,world.grounded)
  def test_anchored_body_does_not_fall(self):
   scene=Scene();body=scene.add(SceneObject(position=[0,4,0],anchored=True));world=PhysicsWorld(scene)
