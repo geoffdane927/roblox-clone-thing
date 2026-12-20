@@ -1,7 +1,7 @@
 import unittest
 
 from engine.scene import SceneObject
-from engine.collision import obb_contact, obb_intersects, sweep_obb
+from engine.collision import obb_contact, obb_intersects, obb_manifold, sweep_obb
 
 
 class OrientedBoxCollisionTests(unittest.TestCase):
@@ -27,6 +27,15 @@ class OrientedBoxCollisionTests(unittest.TestCase):
         self.assertIsNotNone(hit)
         self.assertGreaterEqual(hit[0], 0)
         self.assertLess(hit[0], .1)
+
+
+    def test_face_overlap_produces_multiple_contact_points(self):
+        floor = SceneObject(position=[-.7, -.5, 0], size=[1, 1, 10])
+        body = SceneObject(position=[0, .45, 0], size=[2, 2, 2])
+        manifold = obb_manifold(floor, body)
+        self.assertIsNotNone(manifold)
+        self.assertGreaterEqual(len(manifold[2]), 2)
+        self.assertLessEqual(len(manifold[2]), 4)
 
     def test_sweep_misses_parallel_separated_boxes(self):
         body = SceneObject(position=[0, 0, 0], size=[4, .2, .2], rotation=[0, 0, 45])
