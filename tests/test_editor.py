@@ -1,20 +1,28 @@
 import os
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 import unittest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication,QWidget
+from unittest.mock import patch
 from main import Editor
 from engine.scene import SceneObject
+
+class FakeViewport(QWidget):
+ def rebuild(self,scene):self.scene=scene
+ def select(self,object_id):self.selected=object_id
+ def follow(self,position):self.camera_target=position
 
 class EditorSmokeTests(unittest.TestCase):
  @classmethod
  def setUpClass(cls):
   cls.app=QApplication.instance() or QApplication([])
  def setUp(self):
+  self.viewport_patch=patch("main.SceneViewport",FakeViewport);self.viewport_patch.start()
   self.editor=Editor()
  def tearDown(self):
   self.editor.close()
   self.app.removeEventFilter(self.editor)
   self.app.processEvents()
+  self.viewport_patch.stop()
  def test_default_scene_and_inserted_script_hierarchy(self):
   self.assertIn(self.editor.selected,self.editor.scene.objects)
   part=self.editor.scene.objects[self.editor.selected]
