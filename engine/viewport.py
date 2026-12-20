@@ -11,7 +11,7 @@ class SceneViewport(gl.GLViewWidget):
         self.setBackgroundColor((30,34,43))
         self.setCameraPosition(distance=22,elevation=22,azimuth=45)
         self.grid=gl.GLGridItem(); self.grid.setSize(40,40); self.grid.setSpacing(1,1); self.addItem(self.grid)
-        self.meshes={}; self.selected=None
+        self.meshes={}; self.selected=None; self._scene=None
         axis=gl.GLAxisItem(); axis.setSize(3,3,3); self.addItem(axis)
     def _cube(self, size):
         x,y,z=[max(.02,float(v))/2 for v in size]
@@ -19,6 +19,7 @@ class SceneViewport(gl.GLViewWidget):
         faces=np.array([[0,1,2],[0,2,3],[4,6,5],[4,7,6],[0,4,5],[0,5,1],[1,5,6],[1,6,2],[2,6,7],[2,7,3],[3,7,4],[3,4,0]])
         return gl.MeshData(vertexes=verts,faces=faces)
     def rebuild(self,scene):
+        self._scene=scene
         for item in self.meshes.values(): self.removeItem(item)
         self.meshes={}
         for obj in scene.objects.values():
@@ -36,3 +37,4 @@ class SceneViewport(gl.GLViewWidget):
         self.update()
     def select(self,object_id):
         self.selected=object_id
+        if self._scene is not None: self.rebuild(self._scene)
