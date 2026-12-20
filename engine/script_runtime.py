@@ -12,7 +12,7 @@ class ObjectProxy:
   if k in p:return getattr(o,p[k])
   raise AttributeError(k)
  def __setattr__(self,k,val):
-  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color","Axis":"axis","AttachmentA":"attachment_a","AttachmentB":"attachment_b"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled","ConnectedTo":"connected_to","Length":"length","Stiffness":"stiffness","Damping":"damping","MotorSpeed":"motor_speed","MaxTorque":"max_torque","LowerLimit":"lower_limit","UpperLimit":"upper_limit","LimitsEnabled":"limits_enabled","MotorEnabled":"motor_enabled"}
+  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color","Axis":"axis","AttachmentA":"attachment_a","AttachmentB":"attachment_b"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled","ConnectedTo":"connected_to","Length":"length","Stiffness":"stiffness","Damping":"damping","MotorSpeed":"motor_speed","MaxTorque":"max_torque","LowerLimit":"lower_limit","UpperLimit":"upper_limit","LimitsEnabled":"limits_enabled","MotorEnabled":"motor_enabled","Item":"is_item"}
   if k in v:
    if isinstance(val,Vector3):val=list(val)
    if not isinstance(val,(tuple,list)) or len(val)!=3:raise ValueError(k+" needs 3 values")
@@ -37,7 +37,7 @@ class ObjectProxy:
    if k=="Name":
     if not isinstance(val,str) or not val.strip():raise ValueError("Name must be a non-empty string")
     o.name=val.strip()[:256]
-   elif k in ("Anchored","CanCollide","Enabled","LimitsEnabled","MotorEnabled"):
+   elif k in ("Anchored","CanCollide","Enabled","LimitsEnabled","MotorEnabled","Item"):
     if not isinstance(val,bool):raise ValueError(k+" must be a boolean")
     setattr(o,p[k],val)
    else:
@@ -77,7 +77,7 @@ class ScriptRunner:
    try:
     env=self._env(s,run_event)
     if env is None:continue
-    exec(compile(s.script,s.name+".py","exec"),env,env);run_scripts[s.id]=(s,env)
+    exec(compile(s.script,s.name+".py","exec"),env,env);env["game"].Started=True;run_scripts[s.id]=(s,env)
    except Exception:self.output(traceback.format_exc());run_scripts.pop(s.id,None)
   def loop():
    for s,env in list(run_scripts.values()):
