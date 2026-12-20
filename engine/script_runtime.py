@@ -101,7 +101,7 @@ class ObjectProxy:
    else:
     number=float(val)
     if not math.isfinite(number):raise ValueError(k+" must be finite")
-    limits={"Mass":(.001,1e9),"GravityScale":(-1000.,1000.),"Transparency":(0.,1.),"Restitution":(0.,1.)}
+    limits={"Mass":(.001,1e9),"GravityScale":(-1000.,1000.),"Transparency":(0.,1.),"Restitution":(0.,1.),"Health":(0.,1e9),"MaxHealth":(0.,1e9),"Damage":(0.,1e9)}
     if k in limits:number=min(limits[k][1],max(limits[k][0],number))
     elif k=="Friction":number=min(1000.,max(0.,number))
     elif k=="Length":number=min(1e7,max(0.,number))
