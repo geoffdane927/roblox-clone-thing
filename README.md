@@ -26,14 +26,15 @@ def on_start():
     print("Hello from", Main.Name)
 
 # Select Touched for this object's touch callback.
-def on_touch():
+def on_touch(other):
+    print("Touched by", other.Name)
     Main.Color = (1.0, 0.2, 0.1)
 
 # Select Clicked for this object's click callback.
 def on_click():
     Main.Anchored = not Main.Anchored
 
-# Select Manual and press Run Script while testing.\ndef on_manual():\n    print("Manually fired")\n\n# Select Update for a per-frame callback.
+# Select Manual and press Run Script while testing.\ndef on_manual():\n    print("Manually fired")\n\n# Select KeyPressed to respond to WASD keys.\ndef on_key(key):\n    print("Key:", key)\n\n# Select Update for a per-frame callback.
 def update(dt):
     Main.Rotation = (0, Main.Rotation.y + 90 * dt, 0)
 ```
