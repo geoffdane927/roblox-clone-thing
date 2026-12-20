@@ -209,4 +209,18 @@ class PhysicsTests(unittest.TestCase):
   scene.add(spring,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(body.id,[5,0,0]);world.step(.05)
   self.assertLess(abs(world.velocity[body.id][0]),5.)
 
+
+ def test_dynamic_bodies_do_not_remain_interpenetrating(self):
+  scene=Scene();a=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0))
+  b=scene.add(SceneObject(position=[1.5,100,0],anchored=False,gravity_scale=0))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.step(1/60)
+  self.assertGreaterEqual(abs(a.position[0]-b.position[0]),1.999)
+ def test_rope_anchor_offsets_rotate_with_parts(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],rotation=[0,0,90],anchored=True))
+  body=scene.add(SceneObject(position=[10,101,0],anchored=False,gravity_scale=0))
+  rope=SceneObject(kind="Rope",connected_to=body.id,length=1.,attachment_a=[1,0,0])
+  scene.add(rope,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.step(1/60)
+  pa=world._anchor(anchor,rope.attachment_a);pb=world._anchor(body,rope.attachment_b)
+  self.assertLessEqual(math.dist(pa,pb),1.0001)
+
 if __name__=="__main__":unittest.main()
