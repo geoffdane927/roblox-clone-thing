@@ -102,6 +102,10 @@ class SceneViewport(gl.GLViewWidget):
         self.camera_yaw=float(yaw)
         self.camera_pitch=max(-85.0,min(85.0,float(pitch)))
         self._fp_position=tuple(float(v) for v in position)
+        # Render-distance culling uses opts['center']; keep it synchronized with
+        # the actual first-person eye or distant world geometry disappears while
+        # the camera itself continues moving.
+        self.opts["center"]=QVector3D(*self._fp_position)
         self.update()
 
     def viewMatrix(self):
