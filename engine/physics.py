@@ -32,6 +32,7 @@ class PhysicsWorld:
         self.angular_acceleration = {}
         self.torques = {}
         self.joint_angles = {}
+        self.contacts = set()
 
     def set_velocity(self, oid, value):
         if not isinstance(oid, str) or not oid:
@@ -124,9 +125,11 @@ class PhysicsWorld:
             high = other.position[axis] + oh[axis]
             if delta > 0 and old + half[axis] <= low + 1e-7 and target + half[axis] > low:
                 obj.position[axis] = min(obj.position[axis], low - half[axis])
+                self.contacts.add(frozenset((obj.id,other.id)))
                 hit = True
             elif delta < 0 and old - half[axis] >= high - 1e-7 and target - half[axis] < high:
                 obj.position[axis] = max(obj.position[axis], high + half[axis])
+                self.contacts.add(frozenset((obj.id,other.id)))
                 hit = True
         return hit
 
@@ -141,6 +144,7 @@ class PhysicsWorld:
             penetration = [ah[i] + bh[i] - abs(obj.position[i] - other.position[i]) for i in range(3)]
             if min(penetration) <= 0:
                 continue
+            self.contacts.add(frozenset((obj.id,other.id)))
             axis = min(range(3), key=lambda i: penetration[i])
             direction = 1.0 if obj.position[axis] >= other.position[axis] else -1.0
             obj.position[axis] += direction * (penetration[axis] + 1e-7)
@@ -386,6 +390,7 @@ class PhysicsWorld:
         if not math.isfinite(dt) or dt <= 0:
             return
         dt = min(dt, 0.1)
+        self.contacts=set()
         bodies = [o for o in list(self.scene.objects.values())
                   if o.kind in ("Part", "Sphere", "SpawnLocation") and o.enabled]
         solids = [o for o in bodies if o.can_collide]
