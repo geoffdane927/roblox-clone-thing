@@ -13,7 +13,7 @@ class Editor(QMainWindow):
  script_output=Signal(str)
  def __init__(self):
   super().__init__();self.setWindowTitle("PyStudio — Python Game Studio");self.resize(1500,940)
-  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.viewport.exit_first_person();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False
+  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.viewport.exit_first_person();self.script.setReadOnly(False);self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False
   self.viewport=SceneViewport();self.setCentralWidget(self.viewport)
   self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts();self.build_test_menu()
   self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
@@ -397,6 +397,7 @@ class Editor(QMainWindow):
  def _tick_impl(self):
   dt=min(.05,time.monotonic()-self.last_tick);self.last_tick=time.monotonic();p=self.scene.objects.get(self.player_id)
   if not p:return
+  self.camera_yaw=self.viewport.camera_yaw;self.camera_pitch=self.viewport.camera_pitch
   vel=self.physics.velocity.setdefault(p.id,[0.,0.,0.]);speed=8.
   move_x=("D" in self.keys)-("A" in self.keys);move_z=("S" in self.keys)-("W" in self.keys)
   length=(move_x*move_x+move_z*move_z)**.5
