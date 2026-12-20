@@ -50,7 +50,9 @@ class ObjectProxy:
    def heal(amount):
     amount=float(amount)
     if not math.isfinite(amount) or amount<0:raise ValueError("Healing must be finite and non-negative")
-    o.health=min(o.max_health,o.health+amount);self._changed();return o.health
+    o.health=min(o.max_health,o.health+amount)
+    if o.is_npc and o.health>0:o.enabled=True
+    self._changed();return o.health
    return heal
   if k=="ApplyImpulse":
    def impulse(value):
@@ -114,6 +116,9 @@ class ObjectProxy:
   else:raise AttributeError("Unknown property "+k)
   if k=="MaxHealth" and o.health>o.max_health:o.health=o.max_health
   if k=="Health":o.health=min(o.max_health,max(0.,o.health))
+  if k in ("Health","MaxHealth") and o.is_npc and o.health<=0 and o.enabled:
+   if self._dispatch:self._dispatch("Died",o.id,None)
+   o.enabled=False
   self._changed()
 class ScriptRunner:
  def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={};self.physics=None;self.game_state=GameState()
