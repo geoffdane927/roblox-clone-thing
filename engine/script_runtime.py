@@ -42,7 +42,7 @@ class Vector3(SimpleNamespace):
  def Lerp(self,value,alpha):
   v=self._v(value);a=float(alpha);return self+(v-self)*a
 class GameState:
- def __init__(self):self.Started=False;self.Touched=False;self.Clicked=False;self.GlobalClicked=False;self.Used=False;self.Damaged=False;self.Died=False;self.Spawned=False;self.CameraPosition=Vector3();self.CameraDirection=Vector3(0,0,-1);self._money=0.;self._lock=threading.RLock()
+ def __init__(self):self.Started=False;self.Touched=False;self.Clicked=False;self.GlobalClicked=False;self.Used=False;self.Damaged=False;self.Died=False;self.Spawned=False;self.Update=False;self.KeyPressed=False;self.Manual=False;self.Key="";self.DeltaTime=0.;self.CameraPosition=Vector3();self.CameraDirection=Vector3(0,0,-1);self._money=0.;self._lock=threading.RLock()
  @property
  def Money(self):
   with self._lock:return self._money
@@ -250,8 +250,10 @@ class ScriptRunner:
     for s,env in list(run_scripts.values()):
      if self.scene.objects.get(s.id) is not s or not s.enabled or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:run_scripts.pop(s.id,None);continue
      if s.run_on=="Update" and callable(env.get("update")):
+      env["game"].Update=True;env["game"].DeltaTime=dt
       try:env["update"](dt)
       except Exception:self.output(traceback.format_exc());run_scripts.pop(s.id,None)
+      finally:env["game"].Update=False
   self.thread=threading.Thread(target=loop,daemon=True);self.thread.start()
  def dispatch(self,event,target_id=None,*args,script_id=None):
   names={"Touched":"on_touch","Clicked":"on_click","GlobalClicked":"on_global_click","Used":"on_use","Damaged":"on_damaged","Died":"on_died","Spawned":"on_spawned","KeyPressed":"on_key","Manual":"on_manual"}
@@ -261,8 +263,9 @@ class ScriptRunner:
   for s,env in list(self.scripts.values()):
    if self.scene.objects.get(s.id) is not s or not s.enabled or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:self.scripts.pop(s.id,None);continue
    if s.run_on!=event or (target_id is not None and s.parent_id!=target_id) or (script_id is not None and s.id!=script_id):continue
-   flag={"Touched":"Touched","Clicked":"Clicked","GlobalClicked":"GlobalClicked","Used":"Used","Damaged":"Damaged","Died":"Died","Spawned":"Spawned"}.get(event)
+   flag={"Touched":"Touched","Clicked":"Clicked","GlobalClicked":"GlobalClicked","Used":"Used","Damaged":"Damaged","Died":"Died","Spawned":"Spawned","KeyPressed":"KeyPressed","Manual":"Manual"}.get(event)
    if flag:setattr(env["game"],flag,True)
+   if event=="KeyPressed" and args:env["game"].Key=str(args[0])
    fn=env.get(names.get(event,""))
    if callable(fn):
     try:fn(*args)
