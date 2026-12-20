@@ -8,7 +8,7 @@ This is an actively developed Python-first 3D editor. Checked items are implemen
 - [x] Single-file project container with size and schema validation
 - [x] Python script editor and object-scoped `Main` proxy
 - [x] Basic undo/redo, script edits, object duplication and SpawnLocation creation
-- [ ] Mouse picking, transform gizmos, multi-select, clipboard and grouping
+- [ ] Mouse picking, transform gizmos, multi-select, clipboard and grouping\n- [x] Grid-free editor viewport and first-person Play camera with mouse look
 - [ ] Multi-tab script editing, diagnostics, breakpoints and autocomplete
 - [ ] Asset browser, import pipeline, texture/material editor
 
@@ -16,7 +16,7 @@ This is an actively developed Python-first 3D editor. Checked items are implemen
 - [~] Script triggers: Start, Touched, Clicked, Update, Manual and KeyPressed; more lifecycle events remain
 - [~] Position-Verlet integration, mass-aware force/impulse and torque APIs, substeps, swept AABB contacts, iterative dynamic contacts and friction; collision shapes remain axis-aligned
 - [~] Hinge, motor, ball-socket, weld-style anchor, rope and spring constraints with iterative positional solving, torque-limited drive, angle limits and configurable damping; angular contact response and fully rigid weld orientation remain incomplete
-- [~] Basic assembled player rig, WASD/space controls, SpawnLocation, follow camera and Test-mode graphics/load menu; no articulated animation controller
+- [~] Basic assembled player rig, camera-relative WASD/space controls, first-person mouse-look camera, SpawnLocation and Test-mode graphics/load menu; no articulated animation controller
 - [~] New-contact Touched callbacks for collidable body pairs; no begin/stay/end phases and non-collidable trigger volumes are player-centric
 - [ ] Raycasts, proximity prompts and general trigger volumes
 - [ ] Audio, animation, particles and UI canvas
