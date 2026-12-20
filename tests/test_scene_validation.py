@@ -26,6 +26,12 @@ class SceneValidationTests(unittest.TestCase):
  def test_invalid_object_rows_are_skipped(self):
   s=Scene.from_dict({"objects":[None,[],{"id":"ok","kind":"Part"}]})
   self.assertIn("ok",s.objects);self.assertEqual(len(s.objects),2)
+ def test_unhashable_parent_reference_is_repaired(self):
+  s=Scene.from_dict({"objects":[{"id":"child","kind":"Part","parent_id":["not","an","id"]}]})
+  self.assertEqual(s.objects["child"].parent_id,s.root_id)
+ def test_invalid_object_id_is_skipped(self):
+  s=Scene.from_dict({"objects":[{"id":["bad"],"kind":"Part"},{"id":"good","kind":"Part"}]})
+  self.assertIn("good",s.objects);self.assertEqual(len(s.objects),2)
  def test_oversized_scene_is_rejected(self):
   with self.assertRaises(ValueError):Scene.from_dict({"objects":[{}]*50001})
 if __name__=="__main__":unittest.main()
