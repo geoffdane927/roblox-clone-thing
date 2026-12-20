@@ -57,6 +57,18 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertFalse(viewport.first_person)
   viewport.close()
 
+ def test_first_person_hides_local_character_and_restores_it_on_exit(self):
+  viewport=SceneViewport();scene=Scene()
+  player=scene.add(SceneObject(name="Player",transparency=1.0))
+  torso=scene.add(SceneObject(name="Torso",parent_id=player.id))
+  viewport.rebuild(scene)
+  self.assertTrue(viewport.meshes[torso.id].visible())
+  viewport.enter_first_person([torso.id])
+  self.assertFalse(viewport.meshes[torso.id].visible())
+  viewport.exit_first_person()
+  self.assertTrue(viewport.meshes[torso.id].visible())
+  viewport.close()
+
  def test_editor_camera_uses_world_y_as_vertical_axis(self):
   viewport=SceneViewport()
   matrix=viewport.viewMatrix()
