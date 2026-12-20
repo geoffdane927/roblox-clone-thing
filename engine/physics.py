@@ -211,5 +211,5 @@ class PhysicsWorld:
                 self.previous_dt[oid] = sub
                 self.velocity[oid] = [max(-self.MAX_SPEED, min(self.MAX_SPEED, x)) for x in v1]
                 self._reported_velocity[oid] = self.velocity[oid][:]
-            # Forces are one-step accumulators, not permanent accelerations.
-            self.forces.clear()
+        # Forces are one-step accumulators, not permanent accelerations.
+        self.forces.clear()
