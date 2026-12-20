@@ -3,8 +3,40 @@ import threading,time,traceback,math
 from types import SimpleNamespace
 from .scene import SceneObject
 class Vector3(SimpleNamespace):
- def __init__(self,x=0,y=0,z=0):super().__init__(x=float(x),y=float(y),z=float(z))
+ def __init__(self,x=0,y=0,z=0):
+  if isinstance(x,(tuple,list,Vector3)) and y==0 and z==0:x,y,z=x
+  super().__init__(x=float(x),y=float(y),z=float(z))
  def __iter__(self):return iter((self.x,self.y,self.z))
+ def __getitem__(self,index):return (self.x,self.y,self.z)[index]
+ def __repr__(self):return "Vector3("+str(self.x)+", "+str(self.y)+", "+str(self.z)+")"
+ def _v(self,value):
+  if isinstance(value,Vector3):return value
+  if isinstance(value,(tuple,list)) and len(value)==3:return Vector3(*value)
+  raise TypeError("Expected a Vector3 or three-component sequence")
+ def __add__(self,value):
+  v=self._v(value);return Vector3(self.x+v.x,self.y+v.y,self.z+v.z)
+ def __sub__(self,value):
+  v=self._v(value);return Vector3(self.x-v.x,self.y-v.y,self.z-v.z)
+ def __mul__(self,value):
+  if isinstance(value,(int,float)):return Vector3(self.x*value,self.y*value,self.z*value)
+  v=self._v(value);return Vector3(self.x*v.x,self.y*v.y,self.z*v.z)
+ def __rmul__(self,value):return self*value
+ def __truediv__(self,value):
+  value=float(value)
+  if abs(value)<1e-12:raise ZeroDivisionError("Vector3 division by zero")
+  return Vector3(self.x/value,self.y/value,self.z/value)
+ @property
+ def Magnitude(self):return math.sqrt(self.x*self.x+self.y*self.y+self.z*self.z)
+ @property
+ def Unit(self):
+  length=self.Magnitude
+  return self/length if length>1e-12 else Vector3()
+ def Dot(self,value):
+  v=self._v(value);return self.x*v.x+self.y*v.y+self.z*v.z
+ def Cross(self,value):
+  v=self._v(value);return Vector3(self.y*v.z-self.z*v.y,self.z*v.x-self.x*v.z,self.x*v.y-self.y*v.x)
+ def Lerp(self,value,alpha):
+  v=self._v(value);a=float(alpha);return self+(v-self)*a
 class GameState:
  def __init__(self):self.Started=False;self.Touched=False;self.Clicked=False;self.GlobalClicked=False;self.Used=False;self.Damaged=False;self.Died=False;self.Spawned=False;self.CameraPosition=Vector3();self.CameraDirection=Vector3(0,0,-1);self._money=0.;self._lock=threading.RLock()
  @property
@@ -173,7 +205,7 @@ class ScriptRunner:
    except (TypeError,ValueError,OverflowError):raise ValueError("wait() needs a finite number")
    if not math.isfinite(seconds):raise ValueError("wait() needs a finite number")
    return stop_event.wait(max(0.,min(seconds,10.)))
-  return {"Main":ObjectProxy(parent,self.changed,self.scene),"workspace":workspace,"game":self.game_state,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"time":time,
+  return {"Main":ObjectProxy(parent,self.changed,self.scene),"workspace":workspace,"game":self.game_state,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"random":__import__("random"),"time":time,
    "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate,"dict":dict,"set":set,"sum":sum,"zip":zip,"sorted":sorted,"any":any,"all":all,"isinstance":isinstance,"Exception":Exception,"RuntimeError":RuntimeError,"ValueError":ValueError,"TypeError":TypeError,"KeyError":KeyError,"IndexError":IndexError,"ZeroDivisionError":ZeroDivisionError,"NameError":NameError,"AttributeError":AttributeError}}
  def run(self):
   self.stop();self.game_state=GameState();run_event=threading.Event();self.stop_event=run_event;run_scripts={};self.scripts=run_scripts
