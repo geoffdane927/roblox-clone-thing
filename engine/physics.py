@@ -196,8 +196,10 @@ class PhysicsWorld:
             target=math.radians(joint.motor_speed)
             delta=max(-joint.max_torque/inertia*dt,min(joint.max_torque/inertia*dt,target-projection))
             for i in range(3):omega[i]+=axis[i]*delta*sign
+        alpha=self.angular_acceleration.get(driven.id,[0.,0.,0.])
+        alpha_projection=sum(alpha[i]*axis[i] for i in range(3))*sign
         old_angle=self.joint_angles.get(joint.id,0.)
-        angle=old_angle+math.degrees((projection+delta)*dt)
+        angle=old_angle+math.degrees((projection+delta)*dt+.5*alpha_projection*dt*dt)
         angle=max(-1e9,min(1e9,angle))
         self.joint_angles[joint.id]=angle
         if joint.limits_enabled:
@@ -206,7 +208,9 @@ class PhysicsWorld:
                 self.joint_angles[joint.id]=clamped
                 allowed=math.radians((clamped-old_angle)/max(dt,1e-9))*sign
                 current=sum(omega[i]*axis[i] for i in range(3))
-                for i in range(3):omega[i]+=axis[i]*(allowed-current)
+                for i in range(3):
+                    omega[i]+=axis[i]*(allowed-current)
+                    alpha[i]-=axis[i]*alpha_projection*sign
 
     @staticmethod
     def _inverse_angular_mass(obj):
