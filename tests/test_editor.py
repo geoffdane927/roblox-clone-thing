@@ -2,13 +2,14 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 import unittest,time
 from PySide6.QtWidgets import QApplication,QWidget,QDialog
-from PySide6.QtCore import QEvent,Qt
+from PySide6.QtCore import QEvent,Qt,Signal
 from PySide6.QtGui import QKeyEvent
 from unittest.mock import patch
 from main import Editor
 from engine.scene import SceneObject
 
 class FakeViewport(QWidget):
+ object_clicked=Signal(str)
  def rebuild(self,scene):self.scene=scene
  def select(self,object_id):self.selected=object_id
  def follow(self,position):self.camera_target=position
@@ -85,6 +86,8 @@ class EditorSmokeTests(unittest.TestCase):
   before=set(self.editor.scene.objects)
   self.editor.start_test()
   self.assertTrue(self.editor.playing)
+  self.assertIsNone(self.editor.floor)
+  self.assertNotIn("PlayFloor",[o.name for o in self.editor.scene.objects.values()])
   self.assertIn(self.editor.player_id,self.editor.scene.objects)
   self.assertTrue(self.editor.viewport.first_person)
   self.editor.stop_test()
@@ -103,6 +106,14 @@ class EditorSmokeTests(unittest.TestCase):
   velocity=self.editor.physics.velocity[self.editor.player_id]
   self.assertAlmostEqual((velocity[0]**2+velocity[2]**2)**.5,14.,places=5)
   self.editor.stop_test()
+ def test_viewport_click_dispatches_clicked_script_to_target_object(self):
+  parent=self.editor.scene.objects[self.editor.selected]
+  script=self.editor.scene.add(SceneObject(name="ClickLogic",kind="Script",run_on="Clicked",script="def on_click():\n print('clicked target')\n"),parent.id)
+  self.editor.refresh_all();self.editor.start_test()
+  self.editor.on_viewport_clicked(parent.id)
+  self.assertIn("clicked target",self.editor.log.toPlainText())
+  self.editor.stop_test()
+
  def test_mouse_yaw_changes_forward_movement_direction(self):
   self.editor.start_test();self.editor.viewport.camera_yaw=90.;self.editor.keys={"W"}
   self.editor.last_tick=__import__("time").monotonic()-.05;self.editor._tick_impl()
@@ -152,12 +163,20 @@ class EditorSmokeTests(unittest.TestCase):
   self.assertEqual(node.text(0),"Node1199")
 
 
- def test_test_menu_only_enabled_during_play(self):
-  self.assertFalse(self.editor.test_menu.isEnabled())
-  self.editor.start_test()
+ def test_test_menu_keeps_ground_option_available_outside_play(self):
   self.assertTrue(self.editor.test_menu.isEnabled())
+  self.assertFalse(self.editor.graphics_action.isEnabled())
+  self.editor.ground_action.setChecked(True)
+  self.assertTrue(self.editor.spawn_default_ground)
+  self.editor.start_test()
+  self.assertIsNotNone(self.editor.floor)
+  self.assertTrue(self.editor.graphics_action.isEnabled())
   self.editor.stop_test()
-  self.assertFalse(self.editor.test_menu.isEnabled())
+  self.assertFalse(self.editor.graphics_action.isEnabled())
+  self.editor.ground_action.setChecked(False)
+  self.editor.start_test()
+  self.assertIsNone(self.editor.floor)
+  self.editor.stop_test()
  def test_graphics_settings_are_applied_to_viewport_and_frame_timer(self):
   self.editor.start_test()
   self.editor.apply_graphics_settings({"render_distance":400,"lighting":False,"grid":False,"fps":30})
