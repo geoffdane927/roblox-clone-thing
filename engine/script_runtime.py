@@ -40,8 +40,10 @@ class ObjectProxy:
     dealt=min(o.health,amount);o.health-=dealt;self._changed()
     if self._dispatch:self._dispatch("Damaged",o.id,dealt,source)
     if o.health<=0:
-     o.health=0.;o.enabled=False;self._changed()
+     o.health=0.;self._changed()
+     # Deliver Died while the NPC's scripts are still eligible to run.
      if self._dispatch:self._dispatch("Died",o.id,source)
+     o.enabled=False;self._changed()
     return dealt
    return take_damage
   if k=="Heal":
@@ -131,7 +133,7 @@ class ScriptRunner:
    return values
   def spawn_part(position=(0,5,0),size=(1,1,1),color=(.7,.7,.8),anchored=False,can_collide=True,name="Part"):
    obj=SceneObject(name=str(name)[:256] or "Part",kind="Part",position=vector3(position),size=vector3(size),color=[min(1.,max(0.,v)) for v in vector3(color)],anchored=bool(anchored),can_collide=bool(can_collide))
-   self.scene.add(obj);self.changed();self.dispatch("Spawned",obj.id);return proxy(obj)
+   self.scene.add(obj);self.changed();self.dispatch("Spawned");return proxy(obj)
   workspace.SpawnPart=spawn_part
   def spawn_sphere(position=(0,5,0),radius=.5,color=(.8,.6,.2),anchored=False):
    radius=float(radius)
