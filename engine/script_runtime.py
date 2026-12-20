@@ -70,7 +70,6 @@ class ScriptRunner:
      if s.run_on=="Update" and callable(env.get("update")):
       try:env["update"](dt)
       except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
-    self.changed()
   self.thread=threading.Thread(target=loop,daemon=True);self.thread.start()
  def dispatch(self,event,target_id=None,*args,script_id=None):
   names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key","Manual":"on_manual"}
