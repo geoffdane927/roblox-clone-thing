@@ -52,6 +52,7 @@ class SceneObject:
     max_health:float=100.
     is_projectile:bool=False
     damage:float=25.
+    owner_id:str=""
     def __post_init__(self):
         if not isinstance(self.name,str) or not self.name.strip(): self.name="Object"
         self.name=self.name.strip()[:256]
@@ -88,6 +89,7 @@ class SceneObject:
         if not isinstance(self.is_item,bool):self.is_item=False
         if not isinstance(self.is_npc,bool):self.is_npc=False
         if not isinstance(self.is_projectile,bool):self.is_projectile=False
+        if not isinstance(self.owner_id,str) or len(self.owner_id)>128:self.owner_id=""
         for key in ("health","max_health","damage"):
             value=float(getattr(self,key))
             if not math.isfinite(value):raise ValueError(key+" must be finite")
