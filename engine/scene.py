@@ -119,9 +119,10 @@ class Scene:
         for key in removed:self.objects.pop(key,None)
         # Constraints are owned by endpoint A and reference endpoint B. Removing
         # either endpoint must remove the now-orphaned constraint.
-        for key,obj in list(self.objects.items()):
-            if obj.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring") and (obj.parent_id in removed or obj.connected_to in removed):
-                self.objects.pop(key,None)
+        orphaned=[key for key,obj in self.objects.items() if obj.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring") and (obj.parent_id in removed or obj.connected_to in removed)]
+        for key in orphaned:
+            removed.update(self.descendants(key));removed.add(key)
+        for key in removed:self.objects.pop(key,None)
     def to_dict(self):return {"format":"pystudio-scene","version":2,"objects":[o.to_dict() for o in self.objects.values()]}
     @classmethod
     def from_dict(cls,data):
@@ -149,11 +150,15 @@ class Scene:
             if current in path_index:
                 scene.objects[path[path_index[current]]].parent_id=scene.root_id
             for object_id in path:state[object_id]=2
+        orphaned=[]
         for key,obj in list(scene.objects.items()):
             if obj.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring"):
                 target=scene.objects.get(obj.connected_to)
                 if target is None or target.kind not in ("Part","Sphere","SpawnLocation") or target.id==obj.parent_id:
-                    scene.objects.pop(key,None)
+                    orphaned.append(key)
                 elif obj.parent_id not in scene.objects or scene.objects[obj.parent_id].kind not in ("Part","Sphere","SpawnLocation"):
-                    scene.objects.pop(key,None)
+                    orphaned.append(key)
+        for key in orphaned:
+            for child_id in scene.descendants(key):scene.objects.pop(child_id,None)
+            scene.objects.pop(key,None)
         return scene
