@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QLabel
 
 class SceneViewport(gl.GLViewWidget):
     object_clicked=Signal(str)
+    global_clicked=Signal()
 
     def __init__(self,parent=None):
         super().__init__(parent)
@@ -218,8 +219,10 @@ class SceneViewport(gl.GLViewWidget):
     def mousePressEvent(self,event):
         if self.first_person:
             if event.button()==Qt.LeftButton:
-                target=self.raycast(event.position().x(),event.position().y())
+                # Captured pointer is pinned to the crosshair; pick from center.
+                target=self.raycast(self.width()*.5,self.height()*.5)
                 if target is not None:self.object_clicked.emit(target)
+                self.global_clicked.emit()
                 self._mouse_look_active=True
                 self.setFocus(Qt.MouseFocusReason)
                 self.setCursor(Qt.BlankCursor)
