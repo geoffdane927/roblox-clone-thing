@@ -553,7 +553,7 @@ class Editor(QMainWindow):
     e.accept();return
   super().keyPressEvent(e)
  def keyReleaseEvent(self,e):
-  mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT"}
+  mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT",Qt.Key_Q:"Q"}
   if e.key() in mapping:self.keys.discard(mapping[e.key()]);e.accept();return
   super().keyReleaseEvent(e)
  def save_project(self):
