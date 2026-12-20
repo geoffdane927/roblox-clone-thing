@@ -169,20 +169,28 @@ class PhysicsWorld:
         return 0.0 if obj is None or obj.anchored or not obj.enabled else 1.0/max(.001,float(obj.mass))
 
     def _solve_motor(self,joint,a,b,dt):
-        if not joint.motor_enabled or joint.kind not in ("Motor","Hinge"):return
+        if joint.kind not in ("Motor","Hinge"):return
         axis=self._rotate_offset(a.rotation,joint.axis)
         length=math.sqrt(sum(x*x for x in axis))
         if length<1e-9:return
         axis=[x/length for x in axis]
-        target=math.radians(joint.motor_speed)
+        # A hinge permits angular motion only around its hinge axis.
+        for body in (a,b):
+            if self._inverse_mass(body)>0:
+                body_omega=self.angular_velocity.setdefault(body.id,[0.,0.,0.])
+                projection=sum(body_omega[i]*axis[i] for i in range(3))
+                for i in range(3):body_omega[i]=axis[i]*projection
         driven=b if self._inverse_mass(b)>0 else a
         sign=1. if driven is b else -1.
         if self._inverse_mass(driven)<=0:return
         inertia=max(.001,driven.mass*(driven.size[0]**2+driven.size[1]**2)/12.)
         omega=self.angular_velocity.setdefault(driven.id,[0.,0.,0.])
         projection=sum(omega[i]*axis[i] for i in range(3))*sign
-        delta=max(-joint.max_torque/inertia*dt,min(joint.max_torque/inertia*dt,target-projection))
-        for i in range(3):omega[i]+=axis[i]*delta*sign
+        delta=0.
+        if joint.motor_enabled:
+            target=math.radians(joint.motor_speed)
+            delta=max(-joint.max_torque/inertia*dt,min(joint.max_torque/inertia*dt,target-projection))
+            for i in range(3):omega[i]+=axis[i]*delta*sign
         old_angle=self.joint_angles.get(joint.id,0.)
         angle=old_angle+math.degrees((projection+delta)*dt)
         self.joint_angles[joint.id]=angle
@@ -190,7 +198,6 @@ class PhysicsWorld:
             clamped=max(joint.lower_limit,min(joint.upper_limit,angle))
             if clamped!=angle:
                 self.joint_angles[joint.id]=clamped
-                # Clamp this step to the angular stop without overshooting it.
                 allowed=math.radians((clamped-old_angle)/max(dt,1e-9))*sign
                 current=sum(omega[i]*axis[i] for i in range(3))
                 for i in range(3):omega[i]+=axis[i]*(allowed-current)
