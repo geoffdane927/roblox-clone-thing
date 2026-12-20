@@ -273,4 +273,14 @@ class PhysicsTests(unittest.TestCase):
   self.assertAlmostEqual(world.joint_angles[joint.id],5.,places=4)
   self.assertAlmostEqual(body.rotation[1],5.,places=4)
 
+
+ def test_motor_applies_equal_and_opposite_drive_to_two_dynamic_parts(self):
+  scene=Scene();a=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0))
+  b=scene.add(SceneObject(position=[2,100,0],anchored=False,gravity_scale=0))
+  joint=SceneObject(kind="Motor",connected_to=b.id,motor_enabled=True,motor_speed=90.,max_torque=1e9)
+  scene.add(joint,a.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.step(.1)
+  self.assertLess(a.rotation[1],0.)
+  self.assertGreater(b.rotation[1],0.)
+  self.assertAlmostEqual(world.joint_angles[joint.id],9.,places=4)
+
 if __name__=="__main__":unittest.main()
