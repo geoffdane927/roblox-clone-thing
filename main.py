@@ -542,10 +542,11 @@ class Editor(QMainWindow):
   return super().eventFilter(obj,event)
  def keyPressEvent(self,e):
   if self.playing:
-   k=e.key();mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT"}
+   k=e.key();mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT",Qt.Key_Q:"Q"}
    if k in mapping:
     key=mapping[k];self.keys.add(key)
     if key=="SPACE":self.jump_buffer=.12
+    if key=="Q":self.drop_held_item()
     self.runner.dispatch("KeyPressed",None,key)
     e.accept();return
   super().keyPressEvent(e)
