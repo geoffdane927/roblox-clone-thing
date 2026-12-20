@@ -1,6 +1,6 @@
 import unittest
 from engine.scene import Scene,SceneObject
-from engine.script_runtime import ScriptRunner
+from engine.script_runtime import ScriptRunner,ObjectProxy
 
 class ScriptRuntimeTests(unittest.TestCase):
  def setUp(self):
@@ -29,4 +29,18 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.runner.run()
   self.assertTrue(any("healthy" in line for line in self.output))
   self.assertTrue(any("RuntimeError" in line for line in self.output))
+ def test_proxy_rejects_non_finite_position(self):
+  proxy=ObjectProxy(self.parent,lambda:None)
+  with self.assertRaises(ValueError):proxy.Position=[0,float("nan"),0]
+  self.assertEqual(self.parent.position,[0.,0.,0.])
+ def test_proxy_clamps_size_and_color(self):
+  proxy=ObjectProxy(self.parent,lambda:None)
+  proxy.Size=[-2,1,2];proxy.Color=[2,-1,.5]
+  self.assertEqual(self.parent.size,[.02,1.,2.])
+  self.assertEqual(self.parent.color,[1.,0.,.5])
+ def test_proxy_rejects_blank_name_and_clamps_physics(self):
+  proxy=ObjectProxy(self.parent,lambda:None)
+  with self.assertRaises(ValueError):proxy.Name="  "
+  proxy.Mass=-10;proxy.Restitution=4;proxy.Transparency=-1
+  self.assertEqual(self.parent.mass,.001);self.assertEqual(self.parent.restitution,1.);self.assertEqual(self.parent.transparency,0.)
 if __name__=="__main__":unittest.main()
