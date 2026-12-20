@@ -19,6 +19,12 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.runner.run();self.assertFalse(any("manual fired" in x for x in self.output))
   self.runner.dispatch("Manual",self.parent.id)
   self.assertTrue(any("manual fired" in x for x in self.output))
+ def test_manual_dispatch_can_target_one_script(self):
+  first=self.add_script("Manual","def on_manual():\n print('first')\n")
+  self.add_script("Manual","def on_manual():\n print('second')\n")
+  self.runner.run();self.runner.dispatch("Manual",self.parent.id,script_id=first.id)
+  self.assertTrue(any("first" in x for x in self.output))
+  self.assertFalse(any("second" in x for x in self.output))
  def test_key_pressed_callback_receives_key(self):
   self.add_script("KeyPressed","def on_key(key):\n print('key:', key)\n")
   self.runner.run();self.runner.dispatch("KeyPressed",None,"W")
