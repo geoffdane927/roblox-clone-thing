@@ -142,7 +142,9 @@ class PhysicsTests(unittest.TestCase):
   scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
   body=scene.add(SceneObject(position=[10,100,0],anchored=False,gravity_scale=0))
   spring=SceneObject(kind="Spring",connected_to=body.id,length=5.,stiffness=100.,damping=0.)
-  scene.add(spring,anchor.id);PhysicsWorld(scene,gravity=(0,0,0)).step(.1)
+  scene.add(spring,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.step(.1)
+  self.assertLess(world.velocity[body.id][0],0.)
+  world.step(.1)
   self.assertGreater(body.position[0],5.)
   self.assertLess(body.position[0],10.)
  def test_hinge_keeps_attachment_points_together(self):
@@ -246,5 +248,13 @@ class PhysicsTests(unittest.TestCase):
   world=PhysicsWorld(scene,gravity=(0,0,0));world.joint_angles[joint.id]=12.
   scene.remove(joint.id);world.step(.01)
   self.assertNotIn(joint.id,world.joint_angles)
+
+
+ def test_taut_rope_cancels_outward_velocity(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[5,100,0],anchored=False,gravity_scale=0))
+  scene.add(SceneObject(kind="Rope",connected_to=body.id,length=5.),anchor.id)
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(body.id,[4,0,0]);world.step(.01)
+  self.assertAlmostEqual(world.velocity[body.id][0],0.,places=5)
 
 if __name__=="__main__":unittest.main()
