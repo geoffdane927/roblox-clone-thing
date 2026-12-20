@@ -126,6 +126,14 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertEqual(viewport.raycast(160,120),near.id)
   viewport.exit_first_person();viewport.close()
 
+ def test_first_person_raycast_ignores_hidden_avatar_meshes(self):
+  viewport=SceneViewport();viewport.resize(320,240);scene=Scene()
+  avatar=scene.add(SceneObject(name="Torso",position=[0,0,-3],size=[2,2,1],can_collide=False))
+  target=scene.add(SceneObject(name="Target",position=[0,0,-8],size=[3,3,1]))
+  viewport.rebuild(scene);viewport.enter_first_person([avatar.id]);viewport.set_first_person_camera([0,0,0],0,0)
+  self.assertEqual(viewport.raycast(160,120),target.id)
+  viewport.exit_first_person();viewport.close()
+
  def test_first_person_raycast_respects_object_rotation(self):
   viewport=SceneViewport();viewport.resize(320,240)
   scene=Scene()
