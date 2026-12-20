@@ -27,7 +27,7 @@ python -m unittest discover -s tests -v
 - Undo/redo and single-file `.rbxpy` project save/load.
 - Explorer context menu for inserting, duplicating and deleting objects.
 - Script triggers: **Start**, **Touched**, **Clicked**, **Update**, **Manual**, and **KeyPressed**.
-- **Test** starts a temporary Play session with a first-person camera, mouse look, camera-relative WASD movement, Shift sprint and Space to jump. Esc releases the mouse; click the viewport to recapture it. Jump input has a short buffer and coyote-time window. Stop restores the edit scene and discards Play-session changes.
+- **Test** starts a temporary Play session with a first-person camera, mouse look, camera-relative WASD movement, Shift sprint. The automatically generated Play floor is off by default; enable **Test → Spawn default ground on Play** when you want one. and Space to jump. Esc releases the mouse; click the viewport to recapture it. Jump input has a short buffer and coyote-time window. Stop restores the edit scene and discards Play-session changes.
 - Position-based Verlet integration with acceleration, gravity, mass-aware forces and impulses, continuous swept oriented-box (OBB) collision detection, SAT contact normals and penetration depths, friction, restitution and grounded detection.
 - Constraint editor: create and configure **hinges, motorized hinges, ball sockets, weld-style links, ropes and springs** between two physical parts. Select a part and use **Joint / Rope…**; choose the second endpoint and constraint settings. Double-click a constraint in Explorer to edit it; a rope can be changed into a spring without deleting it.
 - Constraint guides are drawn in the 3D viewport; springs are displayed as coils, ropes as lines, and hinge/motor axes as markers.
