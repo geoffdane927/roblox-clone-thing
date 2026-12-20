@@ -22,7 +22,7 @@ def save_project(path,scene):
     finally:
         if os.path.exists(tmp):os.unlink(tmp)
 
-def load_project(path):
+def _load_project(path):
     path=Path(path)
     if path.stat().st_size>MAX_PROJECT_BYTES:raise ValueError("Project exceeds 64 MB")
     with zipfile.ZipFile(path,"r") as z:
@@ -50,3 +50,11 @@ def load_project(path):
                 try: obj.script=z.read(name).decode("utf-8")
                 except (UnicodeDecodeError,RuntimeError,zipfile.BadZipFile) as exc: raise ValueError("Script file is corrupt or not UTF-8") from exc
         return scene
+
+
+def load_project(path):
+    """Load a project and normalize malformed ZIP errors for callers."""
+    try:
+        return _load_project(path)
+    except (zipfile.BadZipFile, EOFError, RuntimeError, NotImplementedError) as exc:
+        raise ValueError("Project archive is corrupt or uses unsupported compression") from exc
