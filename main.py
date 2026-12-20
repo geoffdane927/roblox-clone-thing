@@ -427,7 +427,7 @@ class Editor(QMainWindow):
    self.camera_pitch=max(-35.0,min(35.0,math.degrees(math.atan2(target[1],max(horizontal,1e-4)))))
   else:self.camera_yaw=0.;self.camera_pitch=-8.
   self.runner.scene=self.scene;self.playing=True;self.runner.run();self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
-  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.graphics_action.setEnabled(True);self.menu_stop_action.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.viewport.enter_first_person([part.id for part,_ in self.character_parts]);self.statusBar().showMessage("First-person Test — WASD move, mouse look, Space jump, Esc releases mouse; F1 opens graphics settings")
+  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.graphics_action.setEnabled(True);self.menu_stop_action.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.viewport.enter_first_person([part.id for part,_ in self.character_parts]);self.viewport.set_first_person_camera([self.player.position[0],self.player.position[1]+1.15,self.player.position[2]],self.camera_yaw,self.camera_pitch);self.statusBar().showMessage("First-person Test — WASD move, mouse look, Space jump, Esc releases mouse; F1 opens graphics settings")
   self.refresh_all();self.viewport.setFocus()
  def stop_test(self):
   if not self.playing:return
