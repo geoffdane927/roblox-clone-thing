@@ -252,7 +252,7 @@ class Editor(QMainWindow):
    mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"};key=mapping.get(event.key())
    if key:
     if event.type()==QEvent.KeyPress:
-     if key not in self.keys and key!="SPACE":self.runner.dispatch("KeyPressed",None,key)
+     if key not in self.keys:self.runner.dispatch("KeyPressed",None,key)
      self.keys.add(key)
     else:self.keys.discard(key)
     return True
@@ -262,7 +262,7 @@ class Editor(QMainWindow):
    k=e.key();mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"}
    if k in mapping:
     key=mapping[k];self.keys.add(key)
-    if key!="SPACE":self.runner.dispatch("KeyPressed",None,key)
+    self.runner.dispatch("KeyPressed",None,key)
     e.accept();return
   super().keyPressEvent(e)
  def keyReleaseEvent(self,e):
