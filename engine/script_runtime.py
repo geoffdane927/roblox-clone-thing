@@ -4,12 +4,62 @@ from types import SimpleNamespace
 class Vector3(SimpleNamespace):
  def __init__(self,x=0,y=0,z=0):super().__init__(x=float(x),y=float(y),z=float(z))
  def __iter__(self):return iter((self.x,self.y,self.z))
+class GameState:
+ def __init__(self):self.Started=False;self.Touched=False;self.Clicked=False;self.GlobalClicked=False;self.Used=False;self.Damaged=False;self.Died=False;self.Spawned=False;self._money=0.
+ @property
+ def Money(self):return self._money
+ @Money.setter
+ def Money(self,value):
+  value=float(value)
+  if not math.isfinite(value):raise ValueError("Money must be finite")
+  self._money=max(0.,min(1e12,value))
+ def AddMoney(self,amount):self.Money=self.Money+float(amount);return self.Money
+ def SpendMoney(self,amount):
+  amount=float(amount)
+  if not math.isfinite(amount) or amount<0:raise ValueError("Cost must be finite and non-negative")
+  if self.Money<amount:return False
+  self.Money-=amount;return True
 class ObjectProxy:
- def __init__(self,obj,changed,scene=None):object.__setattr__(self,"_obj",obj);object.__setattr__(self,"_changed",changed);object.__setattr__(self,"_scene",scene)
+ def __init__(self,obj,changed,scene=None,physics=None,dispatch=None):object.__setattr__(self,"_obj",obj);object.__setattr__(self,"_changed",changed);object.__setattr__(self,"_scene",scene);object.__setattr__(self,"_physics",physics);object.__setattr__(self,"_dispatch",dispatch)
  def __getattr__(self,k):
-  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color","Axis":"axis","AttachmentA":"attachment_a","AttachmentB":"attachment_b"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled","ConnectedTo":"connected_to","Length":"length","Stiffness":"stiffness","Damping":"damping","MotorSpeed":"motor_speed","MaxTorque":"max_torque","LowerLimit":"lower_limit","UpperLimit":"upper_limit","LimitsEnabled":"limits_enabled","MotorEnabled":"motor_enabled","Item":"is_item"}
+  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color","Axis":"axis","AttachmentA":"attachment_a","AttachmentB":"attachment_b"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled","ConnectedTo":"connected_to","Length":"length","Stiffness":"stiffness","Damping":"damping","MotorSpeed":"motor_speed","MaxTorque":"max_torque","LowerLimit":"lower_limit","UpperLimit":"upper_limit","LimitsEnabled":"limits_enabled","MotorEnabled":"motor_enabled","Item":"is_item","IsNPC":"is_npc","Health":"health","MaxHealth":"max_health","IsProjectile":"is_projectile","Damage":"damage"}
   if k in v:return Vector3(*getattr(o,v[k]))
   if k in p:return getattr(o,p[k])
+  if k=="Velocity":return Vector3(*(self._physics.velocity.get(o.id,[0.,0.,0.]) if self._physics else [0.,0.,0.]))
+  if k=="TakeDamage":
+   def take_damage(amount,source=None):
+    amount=float(amount)
+    if not math.isfinite(amount) or amount<0:raise ValueError("Damage must be finite and non-negative")
+    if not o.enabled or o.health<=0:return 0.
+    dealt=min(o.health,amount);o.health-=dealt;self._changed()
+    if self._dispatch:self._dispatch("Damaged",o.id,dealt,source)
+    if o.health<=0:
+     o.health=0.;o.enabled=False;self._changed()
+     if self._dispatch:self._dispatch("Died",o.id,source)
+    return dealt
+   return take_damage
+  if k=="Heal":
+   def heal(amount):
+    amount=float(amount)
+    if not math.isfinite(amount) or amount<0:raise ValueError("Healing must be finite and non-negative")
+    o.health=min(o.max_health,o.health+amount);self._changed();return o.health
+   return heal
+  if k=="ApplyImpulse":
+   def impulse(value):
+    if self._physics:self._physics.apply_impulse(o.id,value)
+   return impulse
+  if k=="ApplyForce":
+   def force(value):
+    if self._physics:self._physics.apply_force(o.id,value)
+   return force
+  if k=="SetVelocity":
+   def velocity(value):
+    if self._physics:self._physics.set_velocity(o.id,value)
+   return velocity
+  if k=="Destroy":
+   def destroy():
+    if self._scene:self._scene.remove(o.id);self._changed()
+   return destroy
   raise AttributeError(k)
  def __setattr__(self,k,val):
   o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color","Axis":"axis","AttachmentA":"attachment_a","AttachmentB":"attachment_b"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled","ConnectedTo":"connected_to","Length":"length","Stiffness":"stiffness","Damping":"damping","MotorSpeed":"motor_speed","MaxTorque":"max_torque","LowerLimit":"lower_limit","UpperLimit":"upper_limit","LimitsEnabled":"limits_enabled","MotorEnabled":"motor_enabled","Item":"is_item"}
@@ -37,7 +87,7 @@ class ObjectProxy:
    if k=="Name":
     if not isinstance(val,str) or not val.strip():raise ValueError("Name must be a non-empty string")
     o.name=val.strip()[:256]
-   elif k in ("Anchored","CanCollide","Enabled","LimitsEnabled","MotorEnabled","Item"):
+   elif k in ("Anchored","CanCollide","Enabled","LimitsEnabled","MotorEnabled","Item","IsNPC","IsProjectile"):
     if not isinstance(val,bool):raise ValueError(k+" must be a boolean")
     setattr(o,p[k],val)
    else:
@@ -54,24 +104,58 @@ class ObjectProxy:
     setattr(o,p[k],number)
     if k in ("LowerLimit","UpperLimit") and o.lower_limit>o.upper_limit:o.lower_limit,o.upper_limit=o.upper_limit,o.lower_limit
   else:raise AttributeError("Unknown property "+k)
+  if k=="MaxHealth" and o.health>o.max_health:o.health=o.max_health
+  if k=="Health":o.health=min(o.max_health,max(0.,o.health))
   self._changed()
 class ScriptRunner:
- def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={}
+ def __init__(self,scene,changed,output):self.scene=scene;self.changed=changed;self.output=output;self.stop_event=threading.Event();self.scripts={};self.physics=None;self.game_state=GameState()
  def _env(self,s,stop_event):
   parent=self.scene.objects.get(s.parent_id)
   if not parent or not parent.enabled:return None
   workspace=SimpleNamespace()
-  workspace.FindFirstChild=lambda n:next((ObjectProxy(o,self.changed,self.scene) for o in self.scene.objects.values() if o.name==n),None)
+  proxy=lambda obj:ObjectProxy(obj,self.changed,self.scene,self.physics,self.dispatch)
+  workspace.FindFirstChild=lambda n:next((proxy(o) for o in list(self.scene.objects.values()) if o.name==n and o.enabled),None)
+  workspace.FindAll=lambda n:[proxy(o) for o in list(self.scene.objects.values()) if o.name==n and o.enabled]
+  workspace.GetChildren=lambda parent=None:[proxy(o) for o in self.scene.children(parent._obj.id if isinstance(parent,ObjectProxy) else (parent or self.scene.root_id))]
+  def vector3(value):
+   values=list(value) if isinstance(value,(list,tuple,Vector3)) else []
+   if len(values)!=3:raise ValueError("Vector must have three values")
+   values=[float(v) for v in values]
+   if not all(math.isfinite(v) for v in values):raise ValueError("Vector values must be finite")
+   return values
+  def spawn_part(position=(0,5,0),size=(1,1,1),color=(.7,.7,.8),anchored=False,can_collide=True,name="Part"):
+   obj=SceneObject(name=str(name)[:256] or "Part",kind="Part",position=vector3(position),size=vector3(size),color=[min(1.,max(0.,v)) for v in vector3(color)],anchored=bool(anchored),can_collide=bool(can_collide))
+   self.scene.add(obj);self.changed();self.dispatch("Spawned",obj.id);return proxy(obj)
+  workspace.SpawnPart=spawn_part
+  def spawn_npc(position=(0,3,0),health=100,size=(1,2,1),name="NPC"):
+   hp=float(health)
+   if not math.isfinite(hp) or hp<=0:raise ValueError("NPC health must be positive and finite")
+   obj=SceneObject(name=str(name)[:256] or "NPC",kind="Part",position=vector3(position),size=vector3(size),color=[.8,.25,.25],anchored=False,mass=70,is_npc=True,health=hp,max_health=hp)
+   self.scene.add(obj);self.changed();self.dispatch("Spawned",obj.id);return proxy(obj)
+  workspace.SpawnNPC=spawn_npc
+  def spawn_projectile(origin,direction,speed=40,damage=25,size=.25):
+   pos=vector3(origin);direction=vector3(direction);length=math.sqrt(sum(v*v for v in direction))
+   if length<1e-9:raise ValueError("Projectile direction cannot be zero")
+   speed=float(speed);damage=float(damage);radius=float(size)
+   if not all(math.isfinite(v) for v in (speed,damage,radius)) or speed<0 or damage<0 or radius<=0:raise ValueError("Projectile settings must be finite and valid")
+   obj=SceneObject(name="Projectile",kind="Sphere",position=pos,size=[radius*2]*3,color=[1.,.75,.15],anchored=False,can_collide=True,friction=0.,restitution=.1,is_projectile=True,damage=damage)
+   self.scene.add(obj);self.changed()
+   if self.physics:self.physics.set_velocity(obj.id,[v/length*speed for v in direction])
+   self.dispatch("Spawned",obj.id);return proxy(obj)
+  workspace.SpawnProjectile=spawn_projectile
+  workspace.SpawnInDirection=spawn_projectile
+  workspace.GetPartsInRadius=lambda center,radius:[proxy(o) for o in list(self.scene.objects.values()) if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled and sum((o.position[i]-vector3(center)[i])**2 for i in range(3))<=float(radius)**2]
+  workspace.Destroy=lambda obj:(self.scene.remove(obj._obj.id if isinstance(obj,ObjectProxy) else str(obj)),self.changed())
   def log(*a):self.output(" ".join(map(str,a)))
   def safe_wait(seconds=.03):
    try:seconds=float(seconds)
    except (TypeError,ValueError,OverflowError):raise ValueError("wait() needs a finite number")
    if not math.isfinite(seconds):raise ValueError("wait() needs a finite number")
    return stop_event.wait(max(0.,min(seconds,10.)))
-  return {"Main":ObjectProxy(parent,self.changed,self.scene),"workspace":workspace,"game":SimpleNamespace(Started=False,Touched=False,Clicked=False,GlobalClicked=False,Used=False),"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"time":time,
+  return {"Main":ObjectProxy(parent,self.changed,self.scene),"workspace":workspace,"game":self.game_state,"Vector3":Vector3,"wait":safe_wait,"print":log,"math":__import__("math"),"time":time,
    "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate,"dict":dict,"set":set,"sum":sum,"zip":zip,"sorted":sorted,"any":any,"all":all,"isinstance":isinstance,"Exception":Exception,"RuntimeError":RuntimeError,"ValueError":ValueError,"TypeError":TypeError,"KeyError":KeyError,"IndexError":IndexError,"ZeroDivisionError":ZeroDivisionError,"NameError":NameError,"AttributeError":AttributeError}}
  def run(self):
-  self.stop();run_event=threading.Event();self.stop_event=run_event;run_scripts={};self.scripts=run_scripts
+  self.stop();self.game_state=GameState();run_event=threading.Event();self.stop_event=run_event;run_scripts={};self.scripts=run_scripts
   for s in list(self.scene.objects.values()):
    if s.kind!="Script" or not s.enabled:continue
    try:
@@ -100,14 +184,14 @@ class ScriptRunner:
       except Exception:self.output(traceback.format_exc());run_scripts.pop(s.id,None)
   self.thread=threading.Thread(target=loop,daemon=True);self.thread.start()
  def dispatch(self,event,target_id=None,*args,script_id=None):
-  names={"Touched":"on_touch","Clicked":"on_click","GlobalClicked":"on_global_click","Used":"on_use","KeyPressed":"on_key","Manual":"on_manual"}
+  names={"Touched":"on_touch","Clicked":"on_click","GlobalClicked":"on_global_click","Used":"on_use","Damaged":"on_damaged","Died":"on_died","Spawned":"on_spawned","KeyPressed":"on_key","Manual":"on_manual"}
   if event=="Touched" and not args:
    player=next((o for o in self.scene.objects.values() if o.name=="Player" and o.kind!="Script"),None)
    if player:args=(ObjectProxy(player,self.changed,self.scene),)
   for s,env in list(self.scripts.values()):
    if self.scene.objects.get(s.id) is not s or not s.enabled or s.parent_id not in self.scene.objects or not self.scene.objects[s.parent_id].enabled:self.scripts.pop(s.id,None);continue
    if s.run_on!=event or (target_id is not None and s.parent_id!=target_id) or (script_id is not None and s.id!=script_id):continue
-   flag={"Touched":"Touched","Clicked":"Clicked","GlobalClicked":"GlobalClicked","Used":"Used"}.get(event)
+   flag={"Touched":"Touched","Clicked":"Clicked","GlobalClicked":"GlobalClicked","Used":"Used","Damaged":"Damaged","Died":"Died","Spawned":"Spawned"}.get(event)
    if flag:setattr(env["game"],flag,True)
    fn=env.get(names.get(event,""))
    if callable(fn):
