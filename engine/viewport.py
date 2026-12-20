@@ -4,6 +4,7 @@ import numpy as np
 import pyqtgraph.opengl as gl
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QVector3D
+from PySide6.QtWidgets import QLabel
 
 class SceneViewport(gl.GLViewWidget):
     def __init__(self,parent=None):
@@ -11,9 +12,12 @@ class SceneViewport(gl.GLViewWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.setBackgroundColor((30,34,43))
         self.setCameraPosition(distance=22,elevation=22,azimuth=45)
-        self.grid=gl.GLGridItem(); self.grid.setSize(40,40); self.grid.setSpacing(1,1); self.addItem(self.grid)
+        self.first_person=False; self.camera_yaw=0.0; self.camera_pitch=0.0; self._last_mouse_pos=None
+        self.crosshair=QLabel("+",self); self.crosshair.setAlignment(Qt.AlignCenter)
+        self.crosshair.setStyleSheet("QLabel { color: white; font-size: 24px; font-weight: bold; background: transparent; }")
+        self.crosshair.setAttribute(Qt.WA_TransparentForMouseEvents,True); self.crosshair.hide()
         self.meshes={}; self._mesh_state={}; self.selected=None; self._scene=None
-        self.graphics_settings={"render_distance":250,"lighting":True,"grid":True}
+        self.graphics_settings={"render_distance":250,"lighting":True}
         self.constraint_items={}
         axis=gl.GLAxisItem(); axis.setSize(3,3,3); self.addItem(axis)
     def _cube(self, size):
@@ -32,9 +36,67 @@ class SceneViewport(gl.GLViewWidget):
             merged["lighting"]=bool(settings.get("lighting",merged["lighting"]))
             merged["grid"]=bool(settings.get("grid",merged["grid"]))
         self.graphics_settings=merged
-        self.grid.setVisible(merged["grid"])
         if self._scene is not None:
             self.rebuild(self._scene)
+
+    def enter_first_person(self):
+        self.first_person=True
+        self._last_mouse_pos=None
+        self.crosshair.show()
+        self._position_crosshair()
+        self.setFocus(Qt.OtherFocusReason)
+        self.setCursor(Qt.BlankCursor)
+        self.grabMouse()
+
+    def release_mouse_capture(self):
+        if self.mouseGrabber() is self:
+            self.releaseMouse()
+        self.unsetCursor()
+        self._last_mouse_pos=None
+
+    def exit_first_person(self):
+        self.release_mouse_capture()
+        self.first_person=False
+        self.crosshair.hide()
+        self.setCameraPosition(distance=22,elevation=22,azimuth=45)
+
+    def set_first_person_camera(self,position,yaw,pitch):
+        if not self.first_person:
+            return
+        self.camera_yaw=float(yaw)
+        self.camera_pitch=max(-85.0,min(85.0,float(pitch)))
+        self.setCameraPosition(pos=QVector3D(*[float(v) for v in position]),
+                               distance=0.05,elevation=self.camera_pitch,
+                               azimuth=self.camera_yaw)
+
+    def _position_crosshair(self):
+        self.crosshair.setGeometry((self.width()-32)//2,(self.height()-32)//2,32,32)
+
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        self._position_crosshair()
+
+    def mousePressEvent(self,event):
+        if self.first_person:
+            self.setFocus(Qt.MouseFocusReason)
+            self.setCursor(Qt.BlankCursor)
+            if self.mouseGrabber() is not self:
+                self.grabMouse()
+            event.accept()
+            return
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self,event):
+        if self.first_person and self.mouseGrabber() is self:
+            pos=event.position().toPoint()
+            if self._last_mouse_pos is not None:
+                delta=pos-self._last_mouse_pos
+                self.camera_yaw=(self.camera_yaw-delta.x()*0.18)%360.0
+                self.camera_pitch=max(-85.0,min(85.0,self.camera_pitch-delta.y()*0.18))
+            self._last_mouse_pos=pos
+            event.accept()
+            return
+        super().mouseMoveEvent(event)
 
     def _camera_center(self):
         center=self.opts.get("center")
