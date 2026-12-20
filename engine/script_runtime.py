@@ -51,7 +51,7 @@ class ScriptRunner:
     self.changed()
   threading.Thread(target=loop,daemon=True).start()
  def dispatch(self,event,target_id=None,*args):
-  names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key"}
+  names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key","Manual":"on_manual"}
   for s,env in list(self.scripts.values()):
    if s.run_on!=event or (target_id is not None and s.parent_id!=target_id):continue
    fn=env.get(names.get(event,""))
