@@ -1,7 +1,7 @@
 """Defensive, atomic single-file project persistence."""
 import json,zipfile,tempfile,os
 from pathlib import Path
-from engine.scene import Scene
+from engine.scene import Scene,SceneObject
 
 FORMAT="pystudio-project"
 VERSION=1
@@ -11,12 +11,15 @@ MAX_ENTRIES=10000
 def save_project(path,scene):
     if not isinstance(scene,Scene):raise TypeError("Expected a Scene")
     if len(scene.objects)>50000:raise ValueError("Scene contains too many objects")
+    if any(not isinstance(obj,SceneObject) for obj in scene.objects.values()):raise ValueError("Scene contains an invalid object")
     script_count=sum(1 for obj in scene.objects.values() if obj.kind=="Script")
     if 1+script_count>MAX_ENTRIES:raise ValueError("Project contains too many entries")
     script_bytes=0
     for obj in scene.objects.values():
         if not isinstance(obj.script,str) or len(obj.script)>2_000_000:raise ValueError("Scene contains an invalid or oversized script")
-        script_bytes+=len(obj.script.encode("utf-8"))*2
+        try:encoded=obj.script.encode("utf-8")
+        except UnicodeEncodeError as exc:raise ValueError("Scripts must contain valid UTF-8 text") from exc
+        script_bytes+=len(encoded)*2
         if script_bytes>MAX_PROJECT_BYTES:raise ValueError("Project scripts exceed the 64 MB archive limit")
     raw_scene=scene.to_dict()
     if any(key!=obj.id for key,obj in scene.objects.items()):raise ValueError("Scene object map contains mismatched identifiers")
