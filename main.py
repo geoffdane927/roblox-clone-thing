@@ -92,7 +92,7 @@ class Editor(QMainWindow):
   if not o or self._loading or self.playing:return
   self.snapshot();o.name=self.fields["name"].text() or o.name
   o.position=[self.fields[k].value() for k in ("x","y","z")];o.rotation=[self.fields[k].value() for k in ("rx","ry","rz")];o.size=[max(.02,self.fields[k].value()) for k in ("sx","sy","sz")]
-  for k in ("mass","gravity_scale","friction","restitution","transparency"):setattr(o,k,self.fields[k].value())
+  o.mass=max(.001,self.fields["mass"].value());o.gravity_scale=self.fields["gravity_scale"].value();o.friction=max(0.,self.fields["friction"].value());o.restitution=min(1.,max(0.,self.fields["restitution"].value()));o.transparency=min(1.,max(0.,self.fields["transparency"].value()))
   for k in ("anchored","can_collide","enabled"):setattr(o,k,self.fields[k].isChecked())
   self.refresh_all()
  def choose_color(self):
@@ -116,10 +116,12 @@ class Editor(QMainWindow):
   self.script.blockSignals(False)
  def apply_script(self):
   o=self.scene.objects.get(self.selected)
-  if o and o.kind=="Script" and not self.playing:o.script=self.script.toPlainText()
+  if o and o.kind=="Script" and not self.playing:
+   if not self._script_edit_snapshot:self.snapshot();self._script_edit_snapshot=True
+   o.script=self.script.toPlainText()
  def apply_trigger(self,value):
   o=self.scene.objects.get(self.selected)
-  if o and o.kind=="Script" and not self.playing:o.run_on=value
+  if o and o.kind=="Script" and not self.playing and o.run_on!=value:self.snapshot();o.run_on=value
  def run_selected_script(self):
   o=self.scene.objects.get(self.selected)
   if o and o.kind=="Script" and self.playing:self.runner.dispatch("Manual",o.parent_id)
@@ -128,8 +130,15 @@ class Editor(QMainWindow):
   if self.playing:self.stop_test()
   else:self.start_test()
  def start_test(self):
-  self.play_snapshot=copy.deepcopy(self.scene.to_dict());self.floor=SceneObject(name="PlayFloor",kind="Part",position=[0,-1,0],size=[100,1,100],color=[.28,.31,.36],anchored=True);self.scene.add(self.floor);self.player=SceneObject(name="Player",kind="Part",position=[0,4,0],size=[1.2,2,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8)
-  self.scene.add(self.player);self.player_id=self.player.id;self.physics=PhysicsWorld(self.scene);self.touching=set()
+  self.play_snapshot=copy.deepcopy(self.scene.to_dict())
+  spawn=next((o for o in self.scene.objects.values() if o.kind=="SpawnLocation"),None);base=spawn.position[:] if spawn else [0.,0.,0.]
+  self.floor=SceneObject(name="PlayFloor",kind="Part",position=[base[0],base[1]-.5,base[2]],size=[100,1,100],color=[.28,.31,.36],anchored=True);self.scene.add(self.floor)
+  self.player=SceneObject(name="Player",kind="Part",position=[base[0],base[1]+2.1,base[2]],size=[1.2,2.6,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8,transparency=1.)
+  self.scene.add(self.player);self.player_id=self.player.id;self.character_parts=[]
+  for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
+   part=SceneObject(name=name,kind=kind,position=[base[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
+   self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
+  self.physics=PhysicsWorld(self.scene);self.touching=set()
   self.runner.scene=self.scene;self.runner.run();self.playing=True;self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
   self.test_action.setText("▶ Resume / Stop");self.stop_action.setEnabled(True);self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, double-click an Explorer object to click it")
   self.refresh_all()
@@ -151,11 +160,16 @@ class Editor(QMainWindow):
    if o and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
     new_touching.add(oid)
     if oid not in self.touching:self.runner.dispatch("Touched",oid)
-  self.touching=new_touching;self.refresh_view()
+  self.touching=new_touching
+  for part,offset in self.character_parts:part.position=[p.position[i]+offset[i] for i in range(3)]
+  self.viewport.follow(p.position);self.refresh_view()
  def keyPressEvent(self,e):
   if self.playing:
    k=e.key();mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"}
-   if k in mapping:self.keys.add(mapping[k]);e.accept();return
+   if k in mapping:
+    key=mapping[k];self.keys.add(key)
+    if key!="SPACE":self.runner.dispatch("KeyPressed",None,key)
+    e.accept();return
   super().keyPressEvent(e)
  def keyReleaseEvent(self,e):
   mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"}
