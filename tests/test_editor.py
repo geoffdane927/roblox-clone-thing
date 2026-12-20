@@ -1,7 +1,7 @@
 import os
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 import unittest,time
-from PySide6.QtWidgets import QApplication,QWidget
+from PySide6.QtWidgets import QApplication,QWidget,QDialog
 from PySide6.QtCore import QEvent,Qt
 from PySide6.QtGui import QKeyEvent
 from unittest.mock import patch
@@ -185,5 +185,26 @@ class EditorSmokeTests(unittest.TestCase):
   self.assertGreater(self.editor.physics.velocity[self.editor.player_id][1],9.)
   self.assertEqual(self.editor.coyote_timer,0.)
   self.editor.stop_test()
+
+
+ def test_joint_dialog_creates_constraint_between_two_parts(self):
+  first=self.editor.scene.objects[self.editor.selected]
+  second=self.editor.scene.add(SceneObject(name="Second",position=[6,0,0],anchored=False))
+  self.editor.refresh_all();self.editor.select(first.id)
+  with patch("main.QDialog.exec",return_value=QDialog.Accepted):
+   self.editor.add_constraint_dialog()
+  joint=self.editor.scene.objects[self.editor.selected]
+  self.assertEqual(joint.kind,"Hinge")
+  self.assertEqual(joint.parent_id,first.id)
+  self.assertEqual(joint.connected_to,second.id)
+ def test_double_clicking_constraint_opens_configuration_in_edit_mode(self):
+  first=self.editor.scene.objects[self.editor.selected]
+  second=self.editor.scene.add(SceneObject(name="Second"))
+  joint=self.editor.scene.add(SceneObject(kind="Rope",connected_to=second.id),first.id)
+  with patch.object(self.editor,"edit_constraint") as edit:
+   item=__import__("PySide6.QtWidgets",fromlist=["QTreeWidgetItem"]).QTreeWidgetItem(["Rope","Rope"])
+   item.setData(0,Qt.UserRole,joint.id)
+   self.editor.on_tree_double_click(item,0)
+   edit.assert_called_once_with(joint.id)
 
 if __name__=="__main__":unittest.main()
