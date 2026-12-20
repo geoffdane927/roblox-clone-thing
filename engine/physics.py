@@ -7,6 +7,8 @@ controllers and backwards compatibility.
 """
 import math
 
+from .collision import obb_contact
+
 
 class PhysicsWorld:
     MAX_SPEED = 10000.0
@@ -111,51 +113,55 @@ class PhysicsWorld:
         return all(axis == i or abs(a.position[i] - b.position[i]) < ah[i] + bh[i] - 1e-9 for i in range(3))
 
     def move_axis(self, obj, axis, delta, solids):
-        """Move one axis and clamp against swept AABB contacts."""
+        """Sweep a translated OBB along one axis, clamping at the first SAT hit."""
         if abs(delta) < 1e-12:
             return False
-        old = obj.position[axis]
-        target = old + delta
-        half = self.half(obj)
-        obj.position[axis] = target
-        hit = False
-        for other in solids:
-            if other.id == obj.id or not other.enabled or not other.can_collide:
+        start = obj.position[axis]
+        candidates = [other for other in solids
+                      if other.id != obj.id and other.enabled and other.can_collide]
+        obj.position[axis] = start + delta
+        hit = None
+        for other in candidates:
+            if obb_contact(obj, other) is None:
                 continue
-            if not self.overlaps_other_axes(obj, other, axis):
-                continue
-            oh = self.half(other)
-            low = other.position[axis] - oh[axis]
-            high = other.position[axis] + oh[axis]
-            if delta > 0 and old + half[axis] <= low + 1e-7 and target + half[axis] > low:
-                obj.position[axis] = min(obj.position[axis], low - half[axis])
-                self.contacts.add(frozenset((obj.id,other.id)))
-                hit = True
-            elif delta < 0 and old - half[axis] >= high - 1e-7 and target - half[axis] < high:
-                obj.position[axis] = max(obj.position[axis], high + half[axis])
-                self.contacts.add(frozenset((obj.id,other.id)))
-                hit = True
-        return hit
+            hit = other
+            break
+        if hit is None:
+            return False
+        # Conservative binary search finds the first non-overlapping pose.
+        lo, hi = 0.0, 1.0
+        for _ in range(22):
+            mid = (lo + hi) * .5
+            obj.position[axis] = start + delta * mid
+            if any(obb_contact(obj, other) is not None for other in candidates):
+                hi = mid
+            else:
+                lo = mid
+        obj.position[axis] = start + delta * max(0.0, lo - 1e-6)
+        for other in candidates:
+            if obb_contact(obj, other) is not None or other is hit:
+                self.contacts.add(frozenset((obj.id, other.id)))
+        return True
 
     def resolve_overlaps(self, obj, solids):
-        """Depenetrate initial overlaps; returns whether the body is supported."""
+        """Depenetrate an initially overlapping oriented box using SAT's MTV."""
         supported = False
-        ah = self.half(obj)
         for other in solids:
             if other.id == obj.id or not other.enabled or not other.can_collide:
                 continue
-            bh = self.half(other)
-            penetration = [ah[i] + bh[i] - abs(obj.position[i] - other.position[i]) for i in range(3)]
-            if min(penetration) <= 0:
+            contact = obb_contact(obj, other)
+            if contact is None:
                 continue
-            self.contacts.add(frozenset((obj.id,other.id)))
-            axis = min(range(3), key=lambda i: penetration[i])
-            direction = 1.0 if obj.position[axis] >= other.position[axis] else -1.0
-            obj.position[axis] += direction * (penetration[axis] + 1e-7)
+            normal, penetration, _point = contact
+            self.contacts.add(frozenset((obj.id, other.id)))
+            obj.position = [obj.position[i] - normal[i] * (penetration + 1e-7)
+                            for i in range(3)]
             velocity = self.velocity.setdefault(obj.id, [0.0, 0.0, 0.0])
-            if velocity[axis] * direction < 0:
-                velocity[axis] = 0.0
-            if axis == 1 and direction > 0:
+            inward = sum(velocity[i] * normal[i] for i in range(3))
+            if inward > 0:
+                for i in range(3):
+                    velocity[i] -= normal[i] * inward
+            if normal[1] < -0.5:
                 supported = True
         return supported
 
@@ -337,42 +343,60 @@ class PhysicsWorld:
                 self.previous_position[oid]=[obj.position[i]-velocity[i]*dt0 for i in range(3)]
                 self.last_position[oid]=obj.position[:]
 
-    def _solve_dynamic_contacts(self,bodies,dt,iterations=4):
-        dynamic=[o for o in bodies if not o.anchored and o.can_collide]
-        for _ in range(iterations):
-            for index,a in enumerate(dynamic):
-                for b in dynamic[index+1:]:
-                    ah=self.half(a);bh=self.half(b)
-                    overlap=[ah[i]+bh[i]-abs(a.position[i]-b.position[i]) for i in range(3)]
-                    if min(overlap)<=0:continue
-                    axis=min(range(3),key=lambda i:overlap[i]);direction=1. if a.position[axis]>=b.position[axis] else -1.
-                    wa=self._inverse_mass(a);wb=self._inverse_mass(b);total=wa+wb
-                    if total<=0:continue
-                    correction=max(0.,overlap[axis]-1e-6)
-                    a.position[axis]+=direction*correction*wa/total
-                    b.position[axis]-=direction*correction*wb/total
-                    va=self.velocity.setdefault(a.id,[0.,0.,0.]);vb=self.velocity.setdefault(b.id,[0.,0.,0.])
-                    relative=(va[axis]-vb[axis])*direction
-                    if relative<0:
-                        restitution=min(a.restitution,b.restitution)
-                        impulse=-(1.+restitution)*relative/total
-                        va[axis]+=impulse*wa*direction;vb[axis]-=impulse*wb*direction
-                        # Coulomb-like tangential friction, capped by normal impulse.
-                        tangent=[va[i]-vb[i] for i in range(3)];tangent[axis]=0.
-                        tl=math.sqrt(sum(x*x for x in tangent))
-                        if tl>1e-9:
-                            mu=math.sqrt(max(0.,a.friction)*max(0.,b.friction))
-                            jt=min(tl/total,mu*abs(impulse))
-                            for i in range(3):
-                                if i!=axis:
-                                    change=tangent[i]/tl*jt
-                                    va[i]-=change*wa;vb[i]+=change*wb
-            for obj in dynamic:
-                obj.position=[max(-self.MAX_POSITION,min(self.MAX_POSITION,x)) for x in obj.position]
-                oid=obj.id;v=self.velocity.get(oid)
-                if v is not None:
-                    self.previous_position[oid]=[obj.position[i]-v[i]*dt for i in range(3)]
-                    self._reported_velocity[oid]=v[:];self.last_position[oid]=obj.position[:]
+    def _solve_dynamic_contacts(self, bodies, dt, iterations=6):
+        """Iterative OBB contact solver for static/dynamic and dynamic/dynamic pairs."""
+        colliders = [o for o in bodies if o.can_collide and o.enabled]
+        for _ in range(max(1, iterations)):
+            for index, a in enumerate(colliders):
+                for b in colliders[index + 1:]:
+                    wa = self._inverse_mass(a)
+                    wb = self._inverse_mass(b)
+                    total = wa + wb
+                    if total <= 0:
+                        continue
+                    contact = obb_contact(a, b)
+                    if contact is None:
+                        continue
+                    normal, penetration, point = contact
+                    self.contacts.add(frozenset((a.id, b.id)))
+                    correction = max(0.0, penetration - 1e-5) * 0.8
+                    if correction:
+                        for i in range(3):
+                            a.position[i] -= normal[i] * correction * wa / total
+                            b.position[i] += normal[i] * correction * wb / total
+                    va = self.velocity.setdefault(a.id, [0.0, 0.0, 0.0]) if wa else [0.0]*3
+                    vb = self.velocity.setdefault(b.id, [0.0, 0.0, 0.0]) if wb else [0.0]*3
+                    relative = [vb[i] - va[i] for i in range(3)]
+                    closing = sum(relative[i] * normal[i] for i in range(3))
+                    if closing >= 0:
+                        continue
+                    restitution = min(a.restitution, b.restitution)
+                    impulse_mag = -(1.0 + restitution) * closing / total
+                    impulse = [normal[i] * impulse_mag for i in range(3)]
+                    for i in range(3):
+                        if wa: va[i] -= impulse[i] * wa
+                        if wb: vb[i] += impulse[i] * wb
+                    # Coulomb friction acts in the contact tangent plane.
+                    tangent = [relative[i] - normal[i] * closing for i in range(3)]
+                    tangent_len = math.sqrt(sum(v*v for v in tangent))
+                    if tangent_len > 1e-9:
+                        mu = math.sqrt(max(0.0, a.friction) * max(0.0, b.friction))
+                        friction_mag = min(tangent_len / total, mu * impulse_mag)
+                        for i in range(3):
+                            change = tangent[i] / tangent_len * friction_mag
+                            if wa: va[i] += change * wa
+                            if wb: vb[i] -= change * wb
+            # Keep the Verlet state aligned with solver corrections.
+            for obj in colliders:
+                if self._inverse_mass(obj) <= 0:
+                    continue
+                oid = obj.id
+                velocity = self.velocity.setdefault(oid, [0.0, 0.0, 0.0])
+                obj.position = [max(-self.MAX_POSITION, min(self.MAX_POSITION, x))
+                                for x in obj.position]
+                self.previous_position[oid] = [obj.position[i] - velocity[i] * dt for i in range(3)]
+                self._reported_velocity[oid] = velocity[:]
+                self.last_position[oid] = obj.position[:]
 
     def _prune_inactive(self, active_ids):
         for mapping in (self.velocity, self.previous_position, self.previous_dt,
