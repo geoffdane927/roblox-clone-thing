@@ -125,7 +125,7 @@ class Editor(QMainWindow):
   else:self.start_test()
  def start_test(self):
   self.play_snapshot=copy.deepcopy(self.scene.to_dict());self.floor=SceneObject(name="PlayFloor",kind="Part",position=[0,-1,0],size=[100,1,100],color=[.28,.31,.36],anchored=True);self.scene.add(self.floor);self.player=SceneObject(name="Player",kind="Part",position=[0,4,0],size=[1.2,2,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8)
-  self.scene.add(self.player);self.player_id=self.player.id;self.physics=PhysicsWorld(self.scene)
+  self.scene.add(self.player);self.player_id=self.player.id;self.physics=PhysicsWorld(self.scene);self.touching=set()
   self.runner.scene=self.scene;self.runner.run();self.playing=True;self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
   self.test_action.setText("▶ Resume / Stop");self.stop_action.setEnabled(True);self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, double-click an Explorer object to click it")
   self.refresh_all()
@@ -140,12 +140,14 @@ class Editor(QMainWindow):
   vel[0]=(("D" in self.keys)-("A" in self.keys))*speed;vel[2]=(("S" in self.keys)-("W" in self.keys))*speed
   if "SPACE" in self.keys and p.id in self.physics.grounded:vel[1]=10.
   old={o.id:tuple(o.position) for o in self.scene.objects.values() if o.kind in ("Part","Sphere","SpawnLocation")}
-  self.physics.step(dt)
+  self.physics.step(dt);new_touching=set()
   for oid,prev in old.items():
    if oid==p.id:continue
    o=self.scene.objects.get(oid)
-   if o and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:self.runner.dispatch("Touched",oid)
-  self.refresh_view()
+   if o and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
+    new_touching.add(oid)
+    if oid not in self.touching:self.runner.dispatch("Touched",oid)
+  self.touching=new_touching;self.refresh_view()
  def keyPressEvent(self,e):
   if self.playing:
    k=e.key();mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"}
@@ -168,10 +170,10 @@ class Editor(QMainWindow):
  def new_project(self):
   self.stop_test();self.scene=Scene();self.path=None;self.selected=self.scene.root_id;self.refresh_all()
  def undo(self):
-  if not getattr(self,"undo_stack",[]) or self.playing:return
-  self.scene=Scene.from_dict(self.undo_stack.pop());self.refresh_all()
+  if not self.undo_stack or self.playing:return
+  self.redo_stack.append(copy.deepcopy(self.scene.to_dict()));self.scene=Scene.from_dict(self.undo_stack.pop());self.refresh_all()
  def redo(self):
-  if not getattr(self,"redo_stack",[]) or self.playing:return
-  self.scene=Scene.from_dict(self.redo_stack.pop());self.refresh_all()
+  if not self.redo_stack or self.playing:return
+  self.undo_stack.append(copy.deepcopy(self.scene.to_dict()));self.scene=Scene.from_dict(self.redo_stack.pop());self.refresh_all()
 if __name__=="__main__":
  app=QApplication(sys.argv);app.setStyle("Fusion");w=Editor();w.show();sys.exit(app.exec())
