@@ -171,4 +171,19 @@ class EditorSmokeTests(unittest.TestCase):
   self.assertEqual(self.editor.graphics_settings["render_distance"],2000)
   self.assertEqual(self.editor.timer.interval(),8)
 
+
+ def test_jump_buffer_fires_on_ground_contact(self):
+  self.editor.start_test();self.editor.physics.grounded.add(self.editor.player_id);self.editor.jump_buffer=.12
+  self.editor.last_tick=time.monotonic()-.016;self.editor._tick_impl()
+  self.assertGreater(self.editor.physics.velocity[self.editor.player_id][1],9.)
+  self.assertEqual(self.editor.jump_buffer,0.)
+  self.editor.stop_test()
+ def test_coyote_time_allows_jump_after_leaving_ground(self):
+  self.editor.start_test();self.editor.physics.grounded.discard(self.editor.player_id)
+  self.editor.coyote_timer=.12;self.editor.jump_buffer=.12
+  self.editor.last_tick=time.monotonic()-.016;self.editor._tick_impl()
+  self.assertGreater(self.editor.physics.velocity[self.editor.player_id][1],9.)
+  self.assertEqual(self.editor.coyote_timer,0.)
+  self.editor.stop_test()
+
 if __name__=="__main__":unittest.main()
