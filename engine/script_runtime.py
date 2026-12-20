@@ -12,7 +12,7 @@ class ObjectProxy:
   if k in p:return getattr(o,p[k])
   raise AttributeError(k)
  def __setattr__(self,k,val):
-  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Enabled":"enabled"}
+  o=self._obj;v={"Position":"position","Rotation":"rotation","Size":"size","Color":"color"};p={"Name":"name","Anchored":"anchored","CanCollide":"can_collide","Transparency":"transparency","Mass":"mass","GravityScale":"gravity_scale","Friction":"friction","Restitution":"restitution","Enabled":"enabled"}
   if k in v:
    if isinstance(val,Vector3):val=list(val)
    if not isinstance(val,(tuple,list)) or len(val)!=3:raise ValueError(k+" needs 3 values")
