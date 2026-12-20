@@ -183,14 +183,17 @@ class PhysicsWorld:
         projection=sum(omega[i]*axis[i] for i in range(3))*sign
         delta=max(-joint.max_torque/inertia*dt,min(joint.max_torque/inertia*dt,target-projection))
         for i in range(3):omega[i]+=axis[i]*delta*sign
-        angle=self.joint_angles.get(joint.id,0.)+math.degrees((projection+delta)*dt)
+        old_angle=self.joint_angles.get(joint.id,0.)
+        angle=old_angle+math.degrees((projection+delta)*dt)
         self.joint_angles[joint.id]=angle
         if joint.limits_enabled:
             clamped=max(joint.lower_limit,min(joint.upper_limit,angle))
             if clamped!=angle:
                 self.joint_angles[joint.id]=clamped
-                # Remove angular velocity pushing farther through the stop.
-                for i in range(3):omega[i]-=axis[i]*delta*sign
+                # Clamp this step to the angular stop without overshooting it.
+                allowed=math.radians((clamped-old_angle)/max(dt,1e-9))*sign
+                current=sum(omega[i]*axis[i] for i in range(3))
+                for i in range(3):omega[i]+=axis[i]*(allowed-current)
 
     def solve_constraints(self,dt,iterations=8):
         """Solve scene joints with iterative inverse-mass position projection."""
