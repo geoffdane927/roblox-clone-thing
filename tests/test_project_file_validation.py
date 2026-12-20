@@ -21,6 +21,19 @@ class ProjectFileValidationTests(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"new.rbxpy";self.make_zip(p,{"format":FORMAT,"version":999,"scene":{}})
    with self.assertRaises(ValueError):load_project(p)
+ def test_save_rejects_large_uncompressed_project_even_if_compressible(self):
+  scene=Scene();scene.add(SceneObject(name="Logic",kind="Script",script="a"*400))
+  with tempfile.TemporaryDirectory() as d:
+   with patch("engine.project_file.MAX_PROJECT_BYTES",500):
+    with self.assertRaises(ValueError):save_project(Path(d)/"too-large.rbxpy",scene)
+ def test_load_rejects_uncompressed_archive_over_limit(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d)/"zip-bomb.rbxpy"
+   with zipfile.ZipFile(p,"w",compression=zipfile.ZIP_DEFLATED) as z:
+    z.writestr("project.json",json.dumps({"format":FORMAT,"version":1,"scene":{}}))
+    z.writestr("padding.txt","x"*1000)
+   with patch("engine.project_file.MAX_PROJECT_BYTES",500):
+    with self.assertRaises(ValueError):load_project(p)
  def test_save_rejects_non_utf8_script_text(self):
   scene=Scene();script=scene.add(SceneObject(name="Logic",kind="Script"))
   script.script="\ud800"
