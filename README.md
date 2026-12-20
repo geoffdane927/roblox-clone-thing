@@ -32,7 +32,7 @@ python -m unittest discover -s tests -v
 - Constraint editor: create and configure **hinges, motorized hinges, ball sockets, weld-style links, ropes and springs** between two physical parts. Select a part and use **Joint / Rope…**; choose the second endpoint and constraint settings. Double-click a constraint in Explorer to edit it; a rope can be changed into a spring without deleting it.
 - Constraint guides are drawn in the 3D viewport; springs are displayed as coils, ropes as lines, and hinge/motor axes as markers.
 - Iterative inverse-mass constraint solving, slack/tension-only ropes, compliant spring stiffness and damping, hinge-axis motor drive, torque caps and optional angular limits. Dynamic-vs-dynamic contacts receive iterative OBB contact patches (up to four points), inverse-inertia angular impulses, restitution and Coulomb friction; off-centre impacts can spin and tip bodies. Asymmetric bodies also include torque-free gyroscopic precession using world-space inertia tensors.
-- Test menu with live render-distance, lighting and frame-rate settings; load a saved `.rbxpy` game directly into Test mode.
+- Test menu with live render-distance, shaded lighting, MSAA anti-aliasing, Low/Medium/High/Ultra mesh quality and 30/60/120 FPS settings; load a saved `.rbxpy` game directly into Test mode. The viewport requests a 4x multisampled, 24-bit depth framebuffer and uses smooth-lit meshes with higher sphere tessellation at higher quality levels.
 
 See [docs/USER_GUIDE.md](docs/USER_GUIDE.md) for installation, controls, scripting and troubleshooting.\n\n## Script API
 
