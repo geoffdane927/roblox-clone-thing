@@ -7,7 +7,7 @@ controllers and backwards compatibility.
 """
 import math
 
-from .collision import obb_contact, sweep_obb
+from .collision import obb_contact, obb_manifold, rotation_axes, sweep_obb
 
 
 class PhysicsWorld:
@@ -344,72 +344,124 @@ class PhysicsWorld:
                 self.previous_position[oid]=[obj.position[i]-velocity[i]*dt0 for i in range(3)]
                 self.last_position[oid]=obj.position[:]
 
+    @staticmethod
+    def _cross(a, b):
+        return [a[1]*b[2]-a[2]*b[1],
+                a[2]*b[0]-a[0]*b[2],
+                a[0]*b[1]-a[1]*b[0]]
+
+    def _inverse_inertia_world(self, obj, vector):
+        """Apply the inverse box inertia tensor to a world-space vector."""
+        if self._inverse_mass(obj) <= 0:
+            return [0.0, 0.0, 0.0]
+        axes = rotation_axes(obj.rotation)
+        x, y, z = [max(.02, float(v)) for v in obj.size]
+        mass = max(.001, float(obj.mass))
+        moments = [max(.001, mass*(y*y+z*z)/12.0),
+                   max(.001, mass*(x*x+z*z)/12.0),
+                   max(.001, mass*(x*x+y*y)/12.0)]
+        result = [0.0, 0.0, 0.0]
+        for i in range(3):
+            component = sum(vector[k]*axes[i][k] for k in range(3)) / moments[i]
+            for k in range(3):
+                result[k] += axes[i][k] * component
+        return result
+
+    def _point_velocity(self, obj, point):
+        linear = self.velocity.setdefault(obj.id, [0.0, 0.0, 0.0]) if self._inverse_mass(obj) else [0.0]*3
+        angular = self.angular_velocity.setdefault(obj.id, [0.0, 0.0, 0.0]) if self._inverse_mass(obj) else [0.0]*3
+        arm = [point[i]-obj.position[i] for i in range(3)]
+        spin = self._cross(angular, arm)
+        return [linear[i]+spin[i] for i in range(3)]
+
+    def _apply_contact_impulse(self, obj, impulse, point, sign):
+        inv_mass = self._inverse_mass(obj)
+        if inv_mass <= 0:
+            return
+        velocity = self.velocity.setdefault(obj.id, [0.0, 0.0, 0.0])
+        for i in range(3):
+            velocity[i] += impulse[i] * sign * inv_mass
+        arm = [point[i]-obj.position[i] for i in range(3)]
+        angular_impulse = self._cross(arm, [v*sign for v in impulse])
+        angular_delta = self._inverse_inertia_world(obj, angular_impulse)
+        omega = self.angular_velocity.setdefault(obj.id, [0.0, 0.0, 0.0])
+        for i in range(3):
+            omega[i] = max(-100.0, min(100.0, omega[i]+angular_delta[i]))
+
+    def _contact_effective_mass(self, a, b, point, direction):
+        total = self._inverse_mass(a) + self._inverse_mass(b)
+        ra = [point[i]-a.position[i] for i in range(3)]
+        rb = [point[i]-b.position[i] for i in range(3)]
+        ca = self._cross(ra, direction)
+        cb = self._cross(rb, direction)
+        ia = self._inverse_inertia_world(a, ca)
+        ib = self._inverse_inertia_world(b, cb)
+        total += sum(direction[i]*self._cross(ia, ra)[i] for i in range(3))
+        total += sum(direction[i]*self._cross(ib, rb)[i] for i in range(3))
+        return max(1e-9, total)
+
     def _solve_dynamic_contacts(self, bodies, dt, iterations=6):
-        """Iterative OBB contact solver for static/dynamic and dynamic/dynamic pairs."""
+        """Solve OBB contact patches with angular impulses and Coulomb friction."""
         colliders = [o for o in bodies if o.can_collide and o.enabled]
         for _ in range(max(1, iterations)):
             for index, a in enumerate(colliders):
                 for b in colliders[index + 1:]:
-                    wa = self._inverse_mass(a)
-                    wb = self._inverse_mass(b)
-                    total = wa + wb
-                    if total <= 0:
+                    wa, wb = self._inverse_mass(a), self._inverse_mass(b)
+                    if wa + wb <= 0:
                         continue
-                    contact = obb_contact(a, b)
-                    if contact is None:
+                    manifold = obb_manifold(a, b)
+                    if manifold is None:
                         continue
-                    normal, penetration, point = contact
+                    normal, penetration, points = manifold
                     self.contacts.add(frozenset((a.id, b.id)))
-                    correction = max(0.0, penetration - 1e-5) * 0.8
+                    # Split positional correction avoids adding artificial spin.
+                    correction = max(0.0, penetration-1e-5) * 0.65
                     if correction:
+                        total = wa+wb
                         for i in range(3):
-                            a.position[i] -= normal[i] * correction * wa / total
-                            b.position[i] += normal[i] * correction * wb / total
-                    va = self.velocity.setdefault(a.id, [0.0, 0.0, 0.0]) if wa else [0.0]*3
-                    vb = self.velocity.setdefault(b.id, [0.0, 0.0, 0.0]) if wb else [0.0]*3
-                    relative = [vb[i] - va[i] for i in range(3)]
-                    closing = sum(relative[i] * normal[i] for i in range(3))
-                    if closing >= 0:
-                        continue
-                    restitution = min(a.restitution, b.restitution)
-                    impulse_mag = -(1.0 + restitution) * closing / total
-                    impulse = [normal[i] * impulse_mag for i in range(3)]
-                    for i in range(3):
-                        if wa: va[i] -= impulse[i] * wa
-                        if wb: vb[i] += impulse[i] * wb
-                    # Coulomb friction acts in the contact tangent plane.
-                    tangent = [relative[i] - normal[i] * closing for i in range(3)]
-                    tangent_len = math.sqrt(sum(v*v for v in tangent))
-                    if tangent_len > 1e-9:
-                        mu = math.sqrt(max(0.0, a.friction) * max(0.0, b.friction))
-                        friction_mag = min(tangent_len / total, mu * impulse_mag)
-                        for i in range(3):
-                            change = tangent[i] / tangent_len * friction_mag
-                            if wa: va[i] += change * wa
-                            if wb: vb[i] -= change * wb
-            # Keep the Verlet state aligned with solver corrections.
+                            a.position[i] -= normal[i]*correction*wa/total
+                            b.position[i] += normal[i]*correction*wb/total
+                    # Recompute contact arms after positional correction.
+                    for point in points:
+                        va = self._point_velocity(a, point)
+                        vb = self._point_velocity(b, point)
+                        relative = [vb[i]-va[i] for i in range(3)]
+                        closing = sum(relative[i]*normal[i] for i in range(3))
+                        if closing >= -1e-8:
+                            continue
+                        restitution = min(a.restitution, b.restitution)
+                        denominator = self._contact_effective_mass(a,b,point,normal)
+                        normal_impulse = -(1.0+restitution)*closing/denominator
+                        impulse = [normal[i]*normal_impulse for i in range(3)]
+                        self._apply_contact_impulse(a,impulse,point,-1.0)
+                        self._apply_contact_impulse(b,impulse,point,1.0)
+
+                        # Re-evaluate point velocity after normal impulse, then
+                        # solve a tangent impulse bounded by Coulomb friction.
+                        va = self._point_velocity(a, point)
+                        vb = self._point_velocity(b, point)
+                        relative = [vb[i]-va[i] for i in range(3)]
+                        tangent = [relative[i]-normal[i]*sum(relative[k]*normal[k] for k in range(3))
+                                   for i in range(3)]
+                        tangent_speed = math.sqrt(sum(v*v for v in tangent))
+                        if tangent_speed > 1e-8:
+                            tangent = [v/tangent_speed for v in tangent]
+                            tangent_mass = self._contact_effective_mass(a,b,point,tangent)
+                            friction_impulse = min(tangent_speed/tangent_mass,
+                                math.sqrt(max(0.0,a.friction)*max(0.0,b.friction))*normal_impulse)
+                            friction = [v*friction_impulse for v in tangent]
+                            self._apply_contact_impulse(a,friction,point,1.0)
+                            self._apply_contact_impulse(b,friction,point,-1.0)
+            # Keep Verlet history aligned with all solver impulses/corrections.
             for obj in colliders:
                 if self._inverse_mass(obj) <= 0:
                     continue
                 oid = obj.id
-                velocity = self.velocity.setdefault(oid, [0.0, 0.0, 0.0])
-                obj.position = [max(-self.MAX_POSITION, min(self.MAX_POSITION, x))
-                                for x in obj.position]
-                self.previous_position[oid] = [obj.position[i] - velocity[i] * dt for i in range(3)]
+                velocity = self.velocity.setdefault(oid, [0.0,0.0,0.0])
+                obj.position = [max(-self.MAX_POSITION,min(self.MAX_POSITION,x)) for x in obj.position]
+                self.previous_position[oid] = [obj.position[i]-velocity[i]*dt for i in range(3)]
                 self._reported_velocity[oid] = velocity[:]
                 self.last_position[oid] = obj.position[:]
-
-    def _prune_inactive(self, active_ids):
-        for mapping in (self.velocity, self.previous_position, self.previous_dt,
-                        self.last_position, self._reported_velocity, self.forces,
-                        self.angular_velocity, self.torques):
-            for oid in list(mapping):
-                if oid not in active_ids:
-                    mapping.pop(oid, None)
-        self.grounded.intersection_update(active_ids)
-        valid_constraints={o.id for o in self.scene.objects.values() if o.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring")}
-        for key in list(self.joint_angles):
-            if key not in valid_constraints:self.joint_angles.pop(key,None)
 
     def step(self, dt):
         try:
