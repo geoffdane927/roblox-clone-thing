@@ -1,4 +1,4 @@
-"""Position-Verlet physics with swept, axis-aligned collision resolution.
+"""Position-Verlet physics with continuous swept oriented-box collision resolution.
 
 The integrator stores each body's previous position. Velocity is reconstructed
 from the current/previous positions, so acceleration is integrated with the
