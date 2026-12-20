@@ -49,7 +49,7 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertTrue(viewport.first_person)
   self.assertEqual(viewport.camera_yaw,90)
   self.assertEqual(viewport.camera_pitch,85)
-  self.assertAlmostEqual(viewport.opts["distance"],0.05,places=4)
+  self.assertEqual(viewport._fp_position,(1.0,2.0,3.0))
   viewport.exit_first_person()
   self.assertFalse(viewport.first_person)
   viewport.close()
