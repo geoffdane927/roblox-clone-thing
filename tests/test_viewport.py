@@ -2,6 +2,7 @@ import os
 os.environ.setdefault("QT_QPA_PLATFORM","offscreen")
 import unittest
 from PySide6.QtWidgets import QApplication
+from PySide6.QtGui import QVector3D
 from engine.scene import Scene,SceneObject
 from engine.viewport import SceneViewport
 
@@ -54,6 +55,16 @@ class ViewportSyncTests(unittest.TestCase):
   self.assertEqual((center.x(),center.y(),center.z()),(1.0,2.0,3.0))
   viewport.exit_first_person()
   self.assertFalse(viewport.first_person)
+  viewport.close()
+
+ def test_editor_camera_uses_world_y_as_vertical_axis(self):
+  viewport=SceneViewport()
+  matrix=viewport.viewMatrix()
+  world_up=matrix.mapVector(QVector3D(0,1,0))
+  world_forward=matrix.mapVector(QVector3D(0,0,-1))
+  self.assertGreater(world_up.y(),0.0)
+  self.assertGreater(abs(world_up.y()),abs(world_up.x()))
+  self.assertGreater(abs(world_up.y()),abs(world_up.z()))
   viewport.close()
 
  def test_first_person_raycast_hits_centered_part_and_nearest_target(self):
