@@ -76,6 +76,7 @@ class Scene:
         return obj
     def children(self,parent_id): return [o for o in self.objects.values() if o.parent_id==parent_id]
     def descendants(self,oid):
+        if not isinstance(oid,str) or oid not in self.objects:return []
         by_parent={}
         for child in self.objects.values():
             by_parent.setdefault(child.parent_id,[]).append(child.id)
@@ -87,7 +88,7 @@ class Scene:
                     seen.add(child_id);result.append(child_id);stack.append(child_id)
         return result
     def remove(self,oid):
-        if oid==self.root_id or oid not in self.objects:return
+        if not isinstance(oid,str) or oid==self.root_id or oid not in self.objects:return
         for key in self.descendants(oid):self.objects.pop(key,None)
         self.objects.pop(oid,None)
     def to_dict(self):return {"format":"pystudio-scene","version":2,"objects":[o.to_dict() for o in self.objects.values()]}
