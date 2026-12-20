@@ -14,10 +14,11 @@ This is an actively developed Python-first 3D editor. Checked items are implemen
 
 ## Runtime
 - [~] Script triggers: Start, Touched, Clicked, Update, Manual and KeyPressed; more lifecycle events remain
-- [~] Position-Verlet integration, force/impulse accumulation, gravity, substeps, swept AABB contacts, friction and restitution; no rotated collision or full rigid-body solver
+- [~] Position-Verlet integration, mass-aware force/impulse and torque APIs, substeps, swept AABB contacts, iterative dynamic contacts and friction; collision shapes remain axis-aligned
+- [~] Hinge, motor, ball-socket, weld-style anchor, rope and spring constraints with iterative positional solving, torque-limited drive, angle limits and configurable damping; angular contact response and fully rigid weld orientation remain incomplete
 - [~] Basic assembled player rig, WASD/space controls, SpawnLocation, follow camera and Test-mode graphics/load menu; no articulated animation controller
 - [ ] Raycasts, proximity prompts, robust collision signals and trigger volumes
-- [ ] Joints, constraints, audio, animation, particles and UI canvas
+- [ ] Audio, animation, particles and UI canvas
 - [ ] Networking, replication, authority model and multiplayer testing
 
 ## Reliability and scale
