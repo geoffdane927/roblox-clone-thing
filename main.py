@@ -7,6 +7,7 @@ from engine.project_file import save_project,load_project
 from engine.viewport import SceneViewport
 from engine.script_runtime import ScriptRunner,ObjectProxy,Vector3
 from engine.physics import PhysicsWorld
+from engine.camera import camera_forward,camera_right
 
 class Editor(QMainWindow):
  scene_changed=Signal()
@@ -68,10 +69,9 @@ class Editor(QMainWindow):
   if not self.playing or self.held_item_id is None:return False
   obj=self.scene.objects.get(self.held_item_id);player=self.scene.objects.get(getattr(self,"player_id",None))
   if obj is not None and player is not None:
-   yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
-   direction=[math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch)]
-   obj.position=[player.position[i]+(1.15 if i==1 else 0.)+direction[i]*2.2 for i in range(3)]
-   # The renderer rotates local -Z around Y in the opposite sign to camera yaw.
+   direction=camera_forward(self.camera_yaw,self.camera_pitch)
+   obj.position=[player.position[i]+(1.15 if i==1 else 0.)+direction[i]*1.5 for i in range(3)]
+   # A mesh's local -Z axis needs the opposite Y rotation to face camera_forward.
    obj.rotation=[self.camera_pitch,-self.camera_yaw,0.]
    if self.held_item_restore is not None:obj.anchored,obj.can_collide=self.held_item_restore
    if not obj.anchored:
@@ -502,8 +502,8 @@ class Editor(QMainWindow):
   move_x=("D" in self.keys)-("A" in self.keys);move_z=("S" in self.keys)-("W" in self.keys)
   length=(move_x*move_x+move_z*move_z)**.5
   if length>0:move_x/=length;move_z/=length
-  yaw=math.radians(self.camera_yaw);right=(math.cos(yaw),math.sin(yaw));forward=(math.sin(yaw),-math.cos(yaw))
-  vel[0]=(right[0]*move_x+forward[0]*(-move_z))*speed;vel[2]=(right[1]*move_x+forward[1]*(-move_z))*speed
+  right=camera_right(self.camera_yaw);forward=camera_forward(self.camera_yaw,0.0)
+  vel[0]=(right[0]*move_x+forward[0]*(-move_z))*speed;vel[2]=(right[2]*move_x+forward[2]*(-move_z))*speed
   self.jump_buffer=max(0.,self.jump_buffer-dt)
   if p.id in self.physics.grounded:self.coyote_timer=.12
   else:self.coyote_timer=max(0.,self.coyote_timer-dt)
@@ -542,13 +542,13 @@ class Editor(QMainWindow):
   if self.held_item_id is not None:
    held=self.scene.objects.get(self.held_item_id)
    if held is not None:
-    yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
-    forward_x=math.sin(yaw)*math.cos(pitch)
-    forward_y=math.sin(pitch)
-    forward_z=-math.cos(yaw)*math.cos(pitch)
-    # Scene coordinates are X (left/right), Y (up), Z (depth).
-    held.position=[p.position[0]+forward_x*2.0,p.position[1]+1.15+forward_y*2.0,p.position[2]+forward_z*2.0]
-    # Local -Z must rotate by negative yaw to match the camera forward vector.
+    forward=camera_forward(self.camera_yaw,self.camera_pitch)
+    right=camera_right(self.camera_yaw)
+    up=(right[1]*forward[2]-right[2]*forward[1],right[2]*forward[0]-right[0]*forward[2],right[0]*forward[1]-right[1]*forward[0])
+    eye=(p.position[0],p.position[1]+1.15,p.position[2])
+    # Keep the item at one camera-relative offset, derived from the exact same
+    # basis as player movement and the rendered camera (not a second trig formula).
+    held.position=[eye[i]+forward[i]*1.35+right[i]*.38-up[i]*.28 for i in range(3)]
     held.rotation=[self.camera_pitch,-self.camera_yaw,0.]
   self.viewport.set_first_person_camera([p.position[0],p.position[1]+1.15,p.position[2]],self.camera_yaw,self.camera_pitch);moving=self.moving_ids[:]
   if self.held_item_id is not None and self.held_item_id not in moving:moving.append(self.held_item_id)
@@ -560,7 +560,8 @@ class Editor(QMainWindow):
   # Route viewport clicks explicitly through the gameplay handler before Qt
   # delivers them to the GL widget. Returning True prevents a duplicate click.
   if self.playing and obj is self.viewport and event.type()==QEvent.MouseButtonPress and event.button()==Qt.LeftButton:
-   self.viewport.mousePressEvent(event)
+   self.viewport.handle_game_click()
+   event.accept()
    return True
   if self.playing and event.type()==QEvent.KeyPress and event.key()==Qt.Key_Escape:
    self.viewport.release_mouse_capture();self.statusBar().showMessage("Mouse released — click the viewport to recapture; WASD still moves")
