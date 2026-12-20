@@ -183,7 +183,7 @@ class Editor(QMainWindow):
  def apply_trigger(self,value):
   o=self.scene.objects.get(self.selected)
   if o and o.kind=="Script" and not self.playing and o.run_on!=value:
-   self.snapshot();o.run_on=value
+   self.snapshot();o.run_on=value;self._script_edit_snapshot=False
  def run_selected_script(self):
   o=self.scene.objects.get(self.selected)
   if o and o.kind=="Script" and self.playing:
