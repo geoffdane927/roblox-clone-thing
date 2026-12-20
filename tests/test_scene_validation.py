@@ -67,4 +67,16 @@ class SceneValidationTests(unittest.TestCase):
   scene=Scene.from_dict(data)
   self.assertNotIn("j",scene.objects)
 
+
+ def test_deleting_endpoint_cascades_to_constraint_scripts(self):
+  scene=Scene();a=scene.add(SceneObject());b=scene.add(SceneObject())
+  joint=scene.add(SceneObject(kind="Hinge",connected_to=b.id),a.id)
+  script=scene.add(SceneObject(kind="Script"),joint.id)
+  scene.remove(b.id)
+  self.assertNotIn(joint.id,scene.objects);self.assertNotIn(script.id,scene.objects)
+ def test_invalid_constraint_load_cascades_to_child_scripts(self):
+  data={"objects":[{"id":"workspace","kind":"Workspace"},{"id":"a","kind":"Part","parent_id":"workspace"},{"id":"j","kind":"Rope","parent_id":"a","connected_to":"missing"},{"id":"s","kind":"Script","parent_id":"j"}]}
+  scene=Scene.from_dict(data)
+  self.assertNotIn("j",scene.objects);self.assertNotIn("s",scene.objects)
+
 if __name__=="__main__":unittest.main()
