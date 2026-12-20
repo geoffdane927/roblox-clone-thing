@@ -256,9 +256,11 @@ class PhysicsWorld:
             oid=obj.id;dt0=max(dt,1e-9)
             previous=self.previous_position.get(oid)
             if previous is not None:
-                self.velocity[oid]=[(obj.position[i]-previous[i])/dt0 for i in range(3)]
-                self._reported_velocity[oid]=self.velocity[oid][:]
-                self.previous_position[oid]=[obj.position[i]-self.velocity[oid][i]*dt0 for i in range(3)]
+                # Constraint projection corrects position without injecting a
+                # spurious velocity when a joint is first created or repaired.
+                velocity=self.velocity.setdefault(oid,[0.,0.,0.])
+                self._reported_velocity[oid]=velocity[:]
+                self.previous_position[oid]=[obj.position[i]-velocity[i]*dt0 for i in range(3)]
                 self.last_position[oid]=obj.position[:]
 
     def _solve_dynamic_contacts(self,bodies,dt,iterations=4):
