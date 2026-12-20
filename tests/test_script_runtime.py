@@ -144,6 +144,13 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.runner.run();self.runner.dispatch("Manual",self.parent.id)
   self.assertTrue(any("shot: True 15.0 -0.95" in line for line in self.output))
 
+ def test_waiting_start_script_does_not_block_update_scripts(self):
+  self.add_script("Start","def on_start():\n wait(0.1)\n print('start resumed')\n")
+  self.add_script("Update","def update(dt):\n print('update tick')\n")
+  self.runner.run()
+  self.assertTrue(self.wait_for(lambda:any("update tick" in line for line in self.output)))
+  self.assertTrue(self.wait_for(lambda:any("start resumed" in line for line in self.output)))
+
  def test_game_money_can_be_earned_and_spent(self):
   self.add_script("Manual","""def on_manual():
  game.AddMoney(150)
