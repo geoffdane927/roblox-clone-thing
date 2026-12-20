@@ -518,7 +518,9 @@ class Editor(QMainWindow):
     direction=[math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch)]
     held.position=[p.position[i]+(1.15 if i==1 else 0.)+direction[i]*2.0 for i in range(3)]
     held.rotation=[self.camera_pitch,self.camera_yaw,0.]
-  self.viewport.set_first_person_camera([p.position[0],p.position[1]+1.15,p.position[2]],self.camera_yaw,self.camera_pitch);self.viewport.update_positions(self.scene,self.moving_ids)
+  self.viewport.set_first_person_camera([p.position[0],p.position[1]+1.15,p.position[2]],self.camera_yaw,self.camera_pitch);moving=self.moving_ids[:]
+  if self.held_item_id is not None and self.held_item_id not in moving:moving.append(self.held_item_id)
+  self.viewport.update_positions(self.scene,moving)
  def eventFilter(self,obj,event):
   # Menus and modal dialogs must receive their own keyboard input.
   if self.playing and (QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None):
