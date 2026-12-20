@@ -255,7 +255,7 @@ class Editor(QMainWindow):
   self.play_snapshot=copy.deepcopy(self.scene.to_dict())
   spawn=next((o for o in self.scene.objects.values() if o.kind=="SpawnLocation" and o.enabled),None);base=spawn.position[:] if spawn else [0.,0.,0.]
   self.floor=SceneObject(name="PlayFloor",kind="Part",position=[base[0],base[1]-.5,base[2]],size=[100,1,100],color=[.28,.31,.36],anchored=True);self.scene.add(self.floor)
-  self.player=SceneObject(name="Player",kind="Part",position=[base[0],base[1]+2.1,base[2]],size=[1.2,2.6,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8,transparency=1.)
+  self.player=SceneObject(name="Player",kind="Part",position=[base[0],base[1]+2.6,base[2]],size=[1.2,2.6,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8,transparency=1.)
   self.scene.add(self.player);self.player_id=self.player.id;self.character_parts=[]
   for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
    part=SceneObject(name=name,kind=kind,position=[self.player.position[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
