@@ -45,6 +45,7 @@ class Editor(QMainWindow):
   self.statusBar().showMessage("Graphics settings applied")
 
  def apply_graphics_settings(self,settings):
+  if not isinstance(settings,dict):settings={}
   try:distance=int(settings.get("render_distance",250))
   except (AttributeError,TypeError,ValueError,OverflowError):distance=250
   try:fps=int(settings.get("fps",60))
