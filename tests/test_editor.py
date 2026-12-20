@@ -267,4 +267,15 @@ class EditorSmokeTests(unittest.TestCase):
   self.assertNotEqual(clone_child.id,child.id)
   self.assertEqual(clone_child.parent_id,clone_root.id)
 
+ def test_player_recovers_after_falling_below_safety_boundary(self):
+  self.editor.start_test()
+  player=self.editor.scene.objects[self.editor.player_id]
+  player.position[1]=-501.
+  self.editor.last_tick=time.monotonic()-.016
+  self.editor._tick_impl()
+  self.assertGreater(player.position[1],self.editor.spawn_position[1]-1.)
+  self.assertIn("fell below the safety boundary",self.editor.log.toPlainText())
+  self.editor.stop_test()
+
+
 if __name__=="__main__":unittest.main()
