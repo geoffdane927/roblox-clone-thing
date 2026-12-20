@@ -60,10 +60,14 @@ class SceneViewport(gl.GLViewWidget):
             merged["quality"]=quality if quality in ("Low","Medium","High","Ultra") else "High"
         self.graphics_settings=merged
         if self.context() is not None and self.context().isValid():
-            if merged["anti_aliasing"]:
-                GL.glEnable(GL.GL_MULTISAMPLE); GL.glEnable(GL.GL_LINE_SMOOTH)
-            else:
-                GL.glDisable(GL.GL_MULTISAMPLE); GL.glDisable(GL.GL_LINE_SMOOTH)
+            self.makeCurrent()
+            try:
+                if merged["anti_aliasing"]:
+                    GL.glEnable(GL.GL_MULTISAMPLE); GL.glEnable(GL.GL_LINE_SMOOTH)
+                else:
+                    GL.glDisable(GL.GL_MULTISAMPLE); GL.glDisable(GL.GL_LINE_SMOOTH)
+            finally:
+                self.doneCurrent()
         if self._scene is not None:
             self.rebuild(self._scene)
 
