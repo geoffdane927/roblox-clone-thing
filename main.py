@@ -68,7 +68,7 @@ class Editor(QMainWindow):
 
  def build_toolbar(self):
   bar=QToolBar("Studio");bar.setMovable(False);self.addToolBar(bar)
-  actions=[("New",self.new_project),("Open",self.open_project),("Save",self.save_project),("Part",lambda:self.add_object("Part")),("Sphere",lambda:self.add_object("Sphere")),("Spawn",lambda:self.add_object("SpawnLocation")),("Script",lambda:self.add_object("Script")),("Duplicate",self.duplicate_selected),("Anchor",self.toggle_anchor),("Delete",self.delete_selected),("Run Script",self.run_selected_script),("Undo",self.undo),("Redo",self.redo)]
+  actions=[("New",self.new_project),("Open",self.open_project),("Save",self.save_project),("Part",lambda:self.add_object("Part")),("Sphere",lambda:self.add_object("Sphere")),("Spawn",lambda:self.add_object("SpawnLocation")),("Script",lambda:self.add_object("Script")),("Joint / Rope…",self.add_constraint_dialog),("Duplicate",self.duplicate_selected),("Anchor",self.toggle_anchor),("Delete",self.delete_selected),("Run Script",self.run_selected_script),("Undo",self.undo),("Redo",self.redo)]
   for label,fn in actions:
    a=QAction(label,self);a.triggered.connect(fn);bar.addAction(a)
   bar.addSeparator();self.test_action=QAction("▶ Test",self);self.test_action.triggered.connect(self.toggle_test);bar.addAction(self.test_action)
@@ -112,6 +112,91 @@ class Editor(QMainWindow):
   if kind=="SpawnLocation":o.color=[.2,.8,.35];o.size=[4,.5,4]
   if kind=="Script":o.script="# This Script is parented to its object: Main\n\ndef on_start():\n    print('Started:', Main.Name)\n\ndef on_touch(other):\n    print(Main.Name, 'was touched')\n\ndef on_click():\n    print(Main.Name, 'was clicked')\n\ndef update(dt):\n    pass\n"
   self.scene.add(o,parent);self.refresh_all();self.select(o.id)
+ def _physical_objects(self):
+  return [o for o in self.scene.objects.values() if o.kind in ("Part","Sphere","SpawnLocation")]
+
+ def add_constraint_dialog(self):
+  if self.playing:return
+  bodies=self._physical_objects()
+  if len(bodies)<2:
+   QMessageBox.information(self,"Add joint","Create at least two physical parts before adding a joint or rope.");return
+  dialog=QDialog(self);dialog.setWindowTitle("Create Joint / Rope");form=QFormLayout(dialog)
+  kind=QComboBox()
+  for value,label in [("Hinge","Hinge"),("Motor","Motorized hinge"),("BallSocket","Ball socket"),("Weld","Weld / rigid link"),("Rope","Rope"),("Spring","Spring")]:kind.addItem(label,value)
+  first=QComboBox();second=QComboBox()
+  for obj in bodies:
+   label=f"{obj.name} ({obj.id[:6]})";first.addItem(label,obj.id);second.addItem(label,obj.id)
+  if self.selected:
+   index=first.findData(self.selected)
+   if index>=0:first.setCurrentIndex(index)
+  if second.count()>1:second.setCurrentIndex(1 if second.currentIndex()==0 else 0)
+  length=QDoubleSpinBox();length.setRange(0,1e7);length.setDecimals(3);length.setValue(5.)
+  stiffness=QDoubleSpinBox();stiffness.setRange(0,1e7);stiffness.setDecimals(2);stiffness.setValue(500.)
+  damping=QDoubleSpinBox();damping.setRange(0,1e7);damping.setDecimals(2);damping.setValue(10.)
+  speed=QDoubleSpinBox();speed.setRange(-3600,3600);speed.setValue(90.)
+  torque=QDoubleSpinBox();torque.setRange(0,1e9);torque.setValue(1000.)
+  axis=QComboBox()
+  axis.addItem("X axis",(1.,0.,0.));axis.addItem("Y axis",(0.,1.,0.));axis.addItem("Z axis",(0.,0.,1.))
+  limits=QCheckBox("Enable hinge angle limits")
+  lower=QDoubleSpinBox();lower.setRange(-36000,36000);lower.setValue(-90.)
+  upper=QDoubleSpinBox();upper.setRange(-36000,36000);upper.setValue(90.)
+  motor=QCheckBox("Enable motor drive");motor.setChecked(True)
+  for label,widget in [("Constraint type",kind),("Part A",first),("Part B",second),("Rope / spring rest length",length),("Spring stiffness",stiffness),("Spring damping",damping),("Motor speed (degrees/sec)",speed),("Maximum motor torque",torque),("Hinge axis",axis),("Angle limits",limits),("Lower angle",lower),("Upper angle",upper),("Motor drive",motor)]:form.addRow(label,widget)
+  def update_fields():
+   k=kind.currentData()
+   length.setEnabled(k in ("Rope","Spring"));stiffness.setEnabled(k=="Spring");damping.setEnabled(k=="Spring")
+   speed.setEnabled(k in ("Hinge","Motor"));torque.setEnabled(k in ("Hinge","Motor"));axis.setEnabled(k in ("Hinge","Motor"))
+   limits.setEnabled(k in ("Hinge","Motor"));lower.setEnabled(k in ("Hinge","Motor") and limits.isChecked());upper.setEnabled(k in ("Hinge","Motor") and limits.isChecked());motor.setEnabled(k in ("Hinge","Motor"))
+  kind.currentIndexChanged.connect(update_fields);limits.toggled.connect(update_fields);update_fields()
+  buttons=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
+  if dialog.exec()!=QDialog.Accepted:return
+  aid=first.currentData();bid=second.currentData()
+  if aid==bid:
+   QMessageBox.warning(self,"Invalid joint","A joint needs two different parts.");return
+  a=self.scene.objects[aid];b=self.scene.objects[bid];mid=[(a.position[i]+b.position[i])*.5 for i in range(3)]
+  k=kind.currentData()
+  obj=SceneObject(name=k,kind=k,connected_to=bid,attachment_a=[mid[i]-a.position[i] for i in range(3)],attachment_b=[mid[i]-b.position[i] for i in range(3)],length=length.value() if k in ("Rope","Spring") else 5.,stiffness=stiffness.value(),damping=damping.value(),motor_speed=speed.value(),max_torque=torque.value(),axis=list(axis.currentData()),limits_enabled=limits.isChecked(),lower_limit=lower.value(),upper_limit=upper.value(),motor_enabled=motor.isChecked())
+  self.snapshot();self.scene.add(obj,aid);self.refresh_all();self.select(obj.id)
+
+ def edit_constraint(self,oid):
+  if self.playing:return
+  obj=self.scene.objects.get(oid)
+  if obj is None or obj.kind not in ("Hinge","Motor","BallSocket","Weld","Rope","Spring"):return
+  dialog=QDialog(self);dialog.setWindowTitle("Configure "+obj.name);form=QFormLayout(dialog)
+  kind=QComboBox()
+  for value,label in [("Hinge","Hinge"),("Motor","Motorized hinge"),("BallSocket","Ball socket"),("Weld","Weld / rigid link"),("Rope","Rope"),("Spring","Spring")]:kind.addItem(label,value)
+  kind.setCurrentIndex(max(0,kind.findData(obj.kind)))
+  target=QComboBox()
+  for body in self._physical_objects():
+   if body.id!=obj.parent_id:target.addItem(f"{body.name} ({body.id[:6]})",body.id)
+  target.setCurrentIndex(max(0,target.findData(obj.connected_to)))
+  length=QDoubleSpinBox();length.setRange(0,1e7);length.setDecimals(3);length.setValue(obj.length)
+  stiffness=QDoubleSpinBox();stiffness.setRange(0,1e7);stiffness.setDecimals(2);stiffness.setValue(obj.stiffness)
+  damping=QDoubleSpinBox();damping.setRange(0,1e7);damping.setDecimals(2);damping.setValue(obj.damping)
+  speed=QDoubleSpinBox();speed.setRange(-3600,3600);speed.setValue(obj.motor_speed)
+  torque=QDoubleSpinBox();torque.setRange(0,1e9);torque.setValue(obj.max_torque)
+  axis=QComboBox()
+  for label,value in [("X axis",(1.,0.,0.)),("Y axis",(0.,1.,0.)),("Z axis",(0.,0.,1.))]:axis.addItem(label,value)
+  best=max(range(3),key=lambda i:abs(obj.axis[i]));axis.setCurrentIndex(best)
+  limits=QCheckBox("Enable hinge angle limits");limits.setChecked(obj.limits_enabled)
+  lower=QDoubleSpinBox();lower.setRange(-36000,36000);lower.setValue(obj.lower_limit)
+  upper=QDoubleSpinBox();upper.setRange(-36000,36000);upper.setValue(obj.upper_limit)
+  motor=QCheckBox("Enable motor drive");motor.setChecked(obj.motor_enabled)
+  for label,widget in [("Constraint type",kind),("Connected part",target),("Rope / spring rest length",length),("Spring stiffness",stiffness),("Spring damping",damping),("Motor speed (degrees/sec)",speed),("Maximum motor torque",torque),("Hinge axis",axis),("Angle limits",limits),("Lower angle",lower),("Upper angle",upper),("Motor drive",motor)]:form.addRow(label,widget)
+  def update_fields():
+   k=kind.currentData();length.setEnabled(k in ("Rope","Spring"));stiffness.setEnabled(k=="Spring");damping.setEnabled(k=="Spring")
+   speed.setEnabled(k in ("Hinge","Motor"));torque.setEnabled(k in ("Hinge","Motor"));axis.setEnabled(k in ("Hinge","Motor"))
+   limits.setEnabled(k in ("Hinge","Motor"));lower.setEnabled(k in ("Hinge","Motor") and limits.isChecked());upper.setEnabled(k in ("Hinge","Motor") and limits.isChecked());motor.setEnabled(k in ("Hinge","Motor"))
+  kind.currentIndexChanged.connect(update_fields);limits.toggled.connect(update_fields);update_fields()
+  buttons=QDialogButtonBox(QDialogButtonBox.Ok|QDialogButtonBox.Cancel);buttons.accepted.connect(dialog.accept);buttons.rejected.connect(dialog.reject);form.addRow(buttons)
+  if dialog.exec()!=QDialog.Accepted:return
+  bid=target.currentData()
+  if not bid or bid==obj.parent_id:
+   QMessageBox.warning(self,"Invalid joint","Choose a different connected part.");return
+  self.snapshot();obj.kind=kind.currentData();obj.name=obj.kind;obj.connected_to=bid
+  obj.length=length.value();obj.stiffness=stiffness.value();obj.damping=damping.value();obj.motor_speed=speed.value();obj.max_torque=torque.value();obj.axis=list(axis.currentData());obj.limits_enabled=limits.isChecked();obj.lower_limit=lower.value();obj.upper_limit=upper.value();obj.motor_enabled=motor.isChecked()
+  self.refresh_all();self.select(obj.id)
+
  def duplicate_selected(self):
   if self.playing or not self.selected or self.selected==self.scene.root_id:return
   source=self.scene.objects.get(self.selected)
@@ -160,7 +245,9 @@ class Editor(QMainWindow):
   if it:self.selected=it.data(0,Qt.UserRole);self.viewport.select(self.selected);self.update_properties();self.load_script()
  def on_tree_double_click(self,item,col):
   oid=item.data(0,Qt.UserRole);obj=self.scene.objects.get(oid)
-  if obj and obj.kind not in ("Script","Workspace") and obj.enabled and self.playing:self.runner.dispatch("Clicked",oid)
+  if not obj:return
+  if self.playing and obj.kind in ("Part","Sphere","SpawnLocation") and obj.enabled:self.runner.dispatch("Clicked",oid)
+  elif not self.playing and obj.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring"):self.edit_constraint(obj.id)
  def update_properties(self):
   o=self.scene.objects.get(self.selected)
   vals={}
@@ -169,6 +256,7 @@ class Editor(QMainWindow):
    w.blockSignals(True)
    editable=bool(o) and o.kind!="Workspace" and not self.playing
    if o and o.kind=="Script" and k not in ("name","enabled"):editable=False
+   if o and o.kind in ("Hinge","Motor","BallSocket","Weld","Rope","Spring") and k not in ("name","enabled"):editable=False
    w.setEnabled(editable)
    if k in vals:
     if k=="name":w.setText(vals[k])
@@ -210,6 +298,8 @@ class Editor(QMainWindow):
   add_sphere=menu.addAction("Insert Sphere")
   add_spawn=menu.addAction("Insert Spawn Location")
   add_script=menu.addAction("Insert Script")
+  add_joint=menu.addAction("Insert Joint / Rope…")
+  configure=menu.addAction("Configure Selected Constraint…")
   menu.addSeparator()
   duplicate=menu.addAction("Duplicate")
   delete=menu.addAction("Delete")
@@ -220,6 +310,8 @@ class Editor(QMainWindow):
   elif chosen==add_sphere:self.add_object("Sphere")
   elif chosen==add_spawn:self.add_object("SpawnLocation")
   elif chosen==add_script:self.add_object("Script")
+  elif chosen==add_joint:self.add_constraint_dialog()
+  elif chosen==configure and self.selected:self.edit_constraint(self.selected)
   elif chosen==duplicate:self.duplicate_selected()
   elif chosen==delete:self.delete_selected()
  def load_script(self):
