@@ -209,7 +209,8 @@ class PhysicsWorld:
             a=self.scene.objects.get(joint.parent_id);b=self.scene.objects.get(joint.connected_to)
             if a is None or b is None or a is b or not a.enabled or not b.enabled:continue
             self._solve_motor(joint,a,b,dt)
-        for _ in range(max(1,min(32,int(iterations)))):
+        passes=max(1,min(32,int(iterations)))
+        for _ in range(passes):
             for joint in joints:
                 a=self.scene.objects.get(joint.parent_id);b=self.scene.objects.get(joint.connected_to)
                 if a is None or b is None or a is b or not a.enabled or not b.enabled:continue
@@ -228,7 +229,7 @@ class PhysicsWorld:
                     if abs(error)<1e-7:continue
                     # Distribute a timestep-dependent compliance over iterations.
                     fraction=1.0-math.exp(-max(0.0,joint.stiffness)*dt*dt)
-                    correction=error*fraction/max(1,iterations)
+                    correction=error*fraction/passes
                     # Damping removes velocity along the spring direction.
                     va=self.velocity.setdefault(a.id,[0.,0.,0.]);vb=self.velocity.setdefault(b.id,[0.,0.,0.])
                     relative=sum((vb[i]-va[i])*delta[i]/distance for i in range(3))
