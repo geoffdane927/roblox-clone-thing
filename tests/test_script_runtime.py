@@ -107,4 +107,27 @@ class ScriptRuntimeTests(unittest.TestCase):
   proxy.Name="  Door  ";proxy.Position=[1e99,-1e99,0]
   self.assertEqual(self.parent.name,"Door")
   self.assertEqual(self.parent.position,[1e7,-1e7,0.])
+
+ def test_proxy_exposes_customizable_constraint_properties(self):
+  body=self.scene.add(SceneObject(name="DoorBody"))
+  joint=self.scene.add(SceneObject(name="Spring",kind="Spring",connected_to=body.id),self.parent.id)
+  proxy=ObjectProxy(joint,lambda:None)
+  proxy.Length=12.5;proxy.Stiffness=250.;proxy.Damping=8.;proxy.Axis=[0,0,4.]
+  proxy.MotorEnabled=True;proxy.LimitsEnabled=True;proxy.MotorSpeed=180.
+  proxy.ConnectedTo=body.id
+  self.assertEqual(proxy.Length,12.5)
+  self.assertEqual(proxy.Stiffness,250.)
+  self.assertEqual(proxy.Damping,8.)
+  self.assertEqual(list(proxy.Axis),[0.,0.,1.])
+  self.assertTrue(proxy.MotorEnabled);self.assertTrue(proxy.LimitsEnabled)
+  self.assertEqual(proxy.MotorSpeed,180.)
+ def test_proxy_rejects_invalid_constraint_properties(self):
+  joint=self.scene.add(SceneObject(kind="Rope",connected_to=self.parent.id),self.player.id)
+  proxy=ObjectProxy(joint,lambda:None)
+  with self.assertRaises(ValueError):proxy.Length=float("nan")
+  with self.assertRaises(ValueError):proxy.MotorEnabled="yes"
+  with self.assertRaises(ValueError):proxy.ConnectedTo=joint.parent_id
+  proxy.Length=-5.
+  self.assertEqual(joint.length,0.)
+
 if __name__=="__main__":unittest.main()
