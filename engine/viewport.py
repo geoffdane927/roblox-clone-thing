@@ -109,14 +109,35 @@ class SceneViewport(gl.GLViewWidget):
         self.update()
 
     def viewMatrix(self):
-        """First-person camera uses the engine's Y-up world and WASD yaw convention."""
-        if not self.first_person:
-            return super().viewMatrix()
-        yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
-        forward=QVector3D(math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch))
-        eye=QVector3D(*self._fp_position)
+        """Build both editor and Play cameras in the engine's Y-up coordinate system.
+
+        pyqtgraph's default GLViewWidget camera is Z-up. Using its default
+        matrix in Edit mode made world Y appear sideways relative to physics,
+        whose gravity and movement axes are Y-up. Keep the normal orbit controls
+        (center, distance, azimuth and elevation), but construct their view
+        matrix with an explicit Y-up basis.
+        """
         matrix=QMatrix4x4()
-        matrix.lookAt(eye,eye+forward,QVector3D(0,1,0))
+        if self.first_person:
+            yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
+            forward=QVector3D(math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch))
+            eye=QVector3D(*self._fp_position)
+            matrix.lookAt(eye,eye+forward,QVector3D(0,1,0))
+            return matrix
+
+        center=self._camera_center()
+        distance=max(0.01,float(self.opts.get("distance",22.0)))
+        elevation=max(-89.0,min(89.0,float(self.opts.get("elevation",22.0))))
+        azimuth=float(self.opts.get("azimuth",45.0))
+        elev=math.radians(elevation);azim=math.radians(azimuth)
+        horizontal=distance*math.cos(elev)
+        eye=QVector3D(
+            center[0]+horizontal*math.sin(azim),
+            center[1]+distance*math.sin(elev),
+            center[2]+horizontal*math.cos(azim),
+        )
+        target=QVector3D(*center)
+        matrix.lookAt(eye,target,QVector3D(0,1,0))
         return matrix
 
     @staticmethod
