@@ -6,7 +6,7 @@ class Vector3(SimpleNamespace):
  def __init__(self,x=0,y=0,z=0):super().__init__(x=float(x),y=float(y),z=float(z))
  def __iter__(self):return iter((self.x,self.y,self.z))
 class GameState:
- def __init__(self):self.Started=False;self.Touched=False;self.Clicked=False;self.GlobalClicked=False;self.Used=False;self.Damaged=False;self.Died=False;self.Spawned=False;self._money=0.
+ def __init__(self):self.Started=False;self.Touched=False;self.Clicked=False;self.GlobalClicked=False;self.Used=False;self.Damaged=False;self.Died=False;self.Spawned=False;self.CameraPosition=Vector3();self.CameraDirection=Vector3(0,0,-1);self._money=0.
  @property
  def Money(self):return self._money
  @Money.setter
@@ -128,6 +128,12 @@ class ScriptRunner:
    obj=SceneObject(name=str(name)[:256] or "Part",kind="Part",position=vector3(position),size=vector3(size),color=[min(1.,max(0.,v)) for v in vector3(color)],anchored=bool(anchored),can_collide=bool(can_collide))
    self.scene.add(obj);self.changed();self.dispatch("Spawned",obj.id);return proxy(obj)
   workspace.SpawnPart=spawn_part
+  def spawn_sphere(position=(0,5,0),radius=.5,color=(.8,.6,.2),anchored=False):
+   radius=float(radius)
+   if not math.isfinite(radius) or radius<=0:raise ValueError("Sphere radius must be positive and finite")
+   obj=SceneObject(name="Sphere",kind="Sphere",position=vector3(position),size=[radius*2]*3,color=[min(1.,max(0.,v)) for v in vector3(color)],anchored=bool(anchored))
+   self.scene.add(obj);self.changed();self.dispatch("Spawned",obj.id);return proxy(obj)
+  workspace.SpawnSphere=spawn_sphere
   def spawn_npc(position=(0,3,0),health=100,size=(1,2,1),name="NPC"):
    hp=float(health)
    if not math.isfinite(hp) or hp<=0:raise ValueError("NPC health must be positive and finite")
