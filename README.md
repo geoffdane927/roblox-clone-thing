@@ -28,7 +28,8 @@ python -m unittest discover -s tests -v
 - Explorer context menu for inserting, duplicating and deleting objects.
 - Script triggers: **Start**, **Touched**, **Clicked**, **Update**, **Manual**, and **KeyPressed**.
 - **Test** starts a temporary Play session with a simple assembled character. Use WASD to move and Space to jump. The camera follows the player. Stop restores the edit scene and discards Play-session changes.
-- Approximate physics with gravity, static/anchored parts, axis-aligned box collisions, friction, restitution and grounded detection.
+- Position-based Verlet integration with acceleration, gravity, mass-aware forces and impulses, substeps, swept axis-aligned collisions, friction, restitution and grounded detection.
+- Test menu with live render-distance, lighting, grid and frame-rate settings; load a saved `.rbxpy` game directly into Test mode.
 
 ## Script API
 
@@ -73,4 +74,4 @@ Available globals include `Main`, `workspace.FindFirstChild(name)`, `Vector3`, `
 
 ## Current limitations
 
-This is an actively developed foundation, not feature parity with Roblox Studio. Physics uses axis-aligned collision boxes and is not rotation-aware; it is not a full rigid-body or constraint solver. Character movement is a basic controller, not a humanoid rig with animation. Touch events currently detect the Play character entering an object, not arbitrary body-to-body contacts. Click triggers use double-click on the matching Explorer object, not 3D viewport picking. Mass is stored as a property but is not yet used for rigid-body impulse calculations. There are no transform gizmos, terrain, asset import, animation, audio, GUI runtime, networking or secure scripting model.
+This is an actively developed foundation, not feature parity with Roblox Studio. Verlet integration is used for free-body motion, but contact resolution remains an axis-aligned approximation: rotated collision boxes, angular momentum, torque, joints and a full iterative rigid-body solver are not implemented. Dynamic-vs-dynamic contacts are order-dependent. Character movement is a basic controller, not a humanoid rig with animation. Touch events currently detect the Play character entering an object, not arbitrary body-to-body contacts. Click triggers use double-click on the matching Explorer object, not 3D viewport picking. Mass is stored as a property but is not yet used for rigid-body impulse calculations. There are no transform gizmos, terrain, asset import, animation, audio, GUI runtime, networking or secure scripting model.
