@@ -42,8 +42,8 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.assertTrue(self.wait_for(lambda:any("healthy" in line for line in self.output)))
   self.assertTrue(any("RuntimeError" in line for line in self.output))
  def test_start_callback_exception_does_not_block_other_start_callbacks(self):
-  self.add_script("Start","def on_start():\\n raise RuntimeError('start failed')\\n")
-  self.add_script("Start","def on_start():\\n print('start healthy')\\n")
+  self.add_script("Start","def on_start():\n raise RuntimeError('start failed')\n")
+  self.add_script("Start","def on_start():\n print('start healthy')\n")
   self.runner.run()
   self.assertTrue(self.wait_for(lambda:any("start healthy" in x for x in self.output)))
   self.assertTrue(any("start failed" in x for x in self.output))
