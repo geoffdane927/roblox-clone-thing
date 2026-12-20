@@ -207,4 +207,11 @@ class EditorSmokeTests(unittest.TestCase):
    self.editor.on_tree_double_click(item,0)
    edit.assert_called_once_with(joint.id)
 
+
+ def test_local_attachment_transform_is_inverse_of_physics_rotation(self):
+  rotation=[31.,-47.,82.];vector=[1.25,-2.5,.75]
+  local=self.editor._world_to_local(rotation,vector)
+  world=__import__("engine.physics",fromlist=["PhysicsWorld"]).PhysicsWorld._rotate_offset(rotation,local)
+  for actual,expected in zip(world,vector):self.assertAlmostEqual(actual,expected,places=6)
+
 if __name__=="__main__":unittest.main()
