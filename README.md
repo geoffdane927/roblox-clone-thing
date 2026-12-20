@@ -11,6 +11,12 @@ python main.py
 
 On Windows, run `run.bat`.
 
+Run the automated engine and offscreen editor tests with:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Editor features
 
 - 3D perspective viewport with grid, orbit, pan and zoom.
@@ -67,4 +73,4 @@ Available globals include `Main`, `workspace.FindFirstChild(name)`, `Vector3`, `
 
 ## Current limitations
 
-This is an actively developed foundation, not feature parity with Roblox Studio. Physics uses axis-aligned collision boxes and is not rotation-aware; it is not a full rigid-body or constraint solver. Character movement is a basic controller, not a humanoid rig with animation. Click triggers currently use double-click on the matching Explorer object, not 3D viewport picking. The editor still needs viewport selection, transform gizmos, terrain, asset import, animation, audio, GUI runtime, networking and a secure scripting model.
+This is an actively developed foundation, not feature parity with Roblox Studio. Physics uses axis-aligned collision boxes and is not rotation-aware; it is not a full rigid-body or constraint solver. Character movement is a basic controller, not a humanoid rig with animation. Touch events currently detect the Play character entering an object, not arbitrary body-to-body contacts. Click triggers use double-click on the matching Explorer object, not 3D viewport picking. Mass is stored as a property but is not yet used for rigid-body impulse calculations. There are no transform gizmos, terrain, asset import, animation, audio, GUI runtime, networking or secure scripting model.
