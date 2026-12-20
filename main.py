@@ -1,120 +1,160 @@
-import sys
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction, QColor
-from PySide6.QtWidgets import (QApplication,QMainWindow,QWidget,QDockWidget,QTreeWidget,QTreeWidgetItem,
- QFormLayout,QDoubleSpinBox,QCheckBox,QPushButton,QVBoxLayout,QHBoxLayout,QPlainTextEdit,QLabel,
- QFileDialog,QInputDialog,QMessageBox,QToolBar,QSplitter,QLineEdit,QColorDialog,QStatusBar)
+import sys,time,copy
+from PySide6.QtCore import Qt,Signal,QTimer
+from PySide6.QtGui import QAction,QColor
+from PySide6.QtWidgets import *
 from engine.scene import Scene,SceneObject
 from engine.project_file import save_project,load_project
 from engine.viewport import SceneViewport
 from engine.script_runtime import ScriptRunner
+from engine.physics import PhysicsWorld
 
 class Editor(QMainWindow):
+ scene_changed=Signal()
+ script_output=Signal(str)
  def __init__(self):
-  super().__init__(); self.setWindowTitle("PyStudio — Python Game Editor"); self.resize(1440,900)
-  self.scene=Scene(); self.selected=None; self.path=None; self.undo_stack=[]; self.redo_stack=[]; self._loading=False
-  self.viewport=SceneViewport(); self.setCentralWidget(self.viewport)
-  self.build_toolbar(); self.build_hierarchy(); self.build_properties(); self.build_script_panel()
-  self.scene_changed.connect(self.refresh_view); self.script_output.connect(self.log.appendPlainText)\n  self.runner=ScriptRunner(self.scene,self.scene_changed.emit,self.script_output.emit)
-  self.setStatusBar(QStatusBar()); self.statusBar().showMessage("Ready — create a Part or Sphere to begin")
-  self.add_object("Part")
+  super().__init__();self.setWindowTitle("PyStudio — Python Game Studio");self.resize(1500,940)
+  self.scene=Scene();self.selected=None;self.path=None;self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False
+  self.viewport=SceneViewport();self.setCentralWidget(self.viewport)
+  self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts()
+  self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
+  self.runner=ScriptRunner(self.scene,self.scene_changed.emit,self.script_output.emit)
+  self.timer=QTimer(self);self.timer.timeout.connect(self.tick)
+  self.setStatusBar(QStatusBar());self.add_object("Part")
+  self.statusBar().showMessage("Edit mode — create a scene, then press Test")
  def build_toolbar(self):
-  bar=QToolBar("Tools"); bar.setMovable(False); self.addToolBar(bar)
-  for label,fn in [("New",self.new_project),("Open",self.open_project),("Save",self.save_project),("Part",lambda:self.add_object("Part")),("Sphere",lambda:self.add_object("Sphere")),("Script",lambda:self.add_object("Script")),("Anchor",self.toggle_anchor),("Delete",self.delete_selected),("Undo",self.undo),("Redo",self.redo),("Run",self.run_scripts),("Stop",self.stop_scripts)]:
-   a=QAction(label,self); a.triggered.connect(fn); bar.addAction(a)
-  bar.addSeparator()
-  self.tool_label=QLabel(" Select: click an item in Explorer "); bar.addWidget(self.tool_label)
- def build_hierarchy(self):
-  dock=QDockWidget("Explorer",self); dock.setObjectName("Explorer"); self.tree=QTreeWidget(); self.tree.setHeaderLabels(["Name","Class"]); self.tree.itemSelectionChanged.connect(self.on_tree_select); self.tree.setContextMenuPolicy(Qt.CustomContextMenu); self.tree.customContextMenuRequested.connect(self.tree_menu); dock.setWidget(self.tree); self.addDockWidget(Qt.RightDockWidgetArea,dock)
+  bar=QToolBar("Studio");bar.setMovable(False);self.addToolBar(bar)
+  actions=[("New",self.new_project),("Open",self.open_project),("Save",self.save_project),("Part",lambda:self.add_object("Part")),("Sphere",lambda:self.add_object("Sphere")),("Script",lambda:self.add_object("Script")),("Anchor",self.toggle_anchor),("Delete",self.delete_selected),("Undo",self.undo),("Redo",self.redo)]
+  for label,fn in actions:
+   a=QAction(label,self);a.triggered.connect(fn);bar.addAction(a)
+  bar.addSeparator();self.test_action=QAction("▶ Test",self);self.test_action.triggered.connect(self.toggle_test);bar.addAction(self.test_action)
+  self.stop_action=QAction("■ Stop",self);self.stop_action.triggered.connect(self.stop_test);self.stop_action.setEnabled(False);bar.addAction(self.stop_action)
+ def build_explorer(self):
+  dock=QDockWidget("Explorer",self);self.tree=QTreeWidget();self.tree.setHeaderLabels(["Name","Class"])
+  self.tree.itemSelectionChanged.connect(self.on_tree_select);self.tree.itemDoubleClicked.connect(self.on_tree_double_click)
+  self.tree.setContextMenuPolicy(Qt.CustomContextMenu);self.tree.customContextMenuRequested.connect(self.tree_menu);dock.setWidget(self.tree);self.addDockWidget(Qt.RightDockWidgetArea,dock)
  def build_properties(self):
-  dock=QDockWidget("Properties",self); dock.setObjectName("Properties"); w=QWidget(); self.form=QFormLayout(w); self.fields={}
-  for key in ("name","x","y","z","rx","ry","rz","sx","sy","sz","mass","gravity_scale","friction","restitution","transparency"):
-   if key=="name": widget=QLineEdit(); widget.editingFinished.connect(self.apply_properties)
-   else:
-    widget=QDoubleSpinBox(); widget.setRange(-100000,100000); widget.setDecimals(3); widget.setSingleStep(.1); widget.editingFinished.connect(self.apply_properties)
-   self.fields[key]=widget; self.form.addRow(key.replace("_"," ").title(),widget)
-  for key in ("anchored","can_collide","enabled"):
-   widget=QCheckBox(); widget.stateChanged.connect(self.apply_properties); self.fields[key]=widget; self.form.addRow(key.replace("_"," ").title(),widget)
-  self.color_button=QPushButton("Choose color…"); self.color_button.clicked.connect(self.choose_color); self.form.addRow("Color",self.color_button)
-  dock.setWidget(w); self.addDockWidget(Qt.LeftDockWidgetArea,dock)
- def build_script_panel(self):
-  dock=QDockWidget("Script Editor / Output",self); dock.setObjectName("ScriptEditor"); w=QWidget(); layout=QVBoxLayout(w)
-  self.script=QPlainTextEdit(); self.script.setPlaceholderText("Select a Script in Explorer to edit its Python code. Its parent object is available as Main.")
-  self.script.textChanged.connect(self.apply_script); layout.addWidget(self.script)
-  self.log=QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(130); self.log.setPlaceholderText("Output and script errors…"); layout.addWidget(self.log)
-  dock.setWidget(w); self.addDockWidget(Qt.BottomDockWidgetArea,dock)
- def snapshot(self):
-  import copy; self.undo_stack.append(copy.deepcopy(self.scene.to_dict())); self.undo_stack=self.undo_stack[-80:]; self.redo_stack.clear()
+  dock=QDockWidget("Properties",self);w=QWidget();form=QFormLayout(w);self.fields={}
+  for k in ("name","x","y","z","rx","ry","rz","sx","sy","sz","mass","gravity_scale","friction","restitution","transparency"):
+   if k=="name":v=QLineEdit();v.editingFinished.connect(self.apply_properties)
+   else:v=QDoubleSpinBox();v.setRange(-100000,100000);v.setDecimals(3);v.setSingleStep(.1);v.editingFinished.connect(self.apply_properties)
+   self.fields[k]=v;form.addRow(k.replace("_"," ").title(),v)
+  for k in ("anchored","can_collide","enabled"):
+   v=QCheckBox();v.stateChanged.connect(self.apply_properties);self.fields[k]=v;form.addRow(k.replace("_"," ").title(),v)
+  self.color_button=QPushButton("Choose color…");self.color_button.clicked.connect(self.choose_color);form.addRow("Color",self.color_button)
+  dock.setWidget(w);self.addDockWidget(Qt.LeftDockWidgetArea,dock)
+ def build_scripts(self):
+  dock=QDockWidget("Script",self);w=QWidget();lay=QVBoxLayout(w)
+  row=QHBoxLayout();row.addWidget(QLabel("Run when:"));self.trigger=QComboBox();self.trigger.addItems(["Start","Touched","Clicked","Update","Manual"]);self.trigger.currentTextChanged.connect(self.apply_trigger);row.addWidget(self.trigger);row.addStretch();lay.addLayout(row)
+  self.script=QPlainTextEdit();self.script.setPlaceholderText("Python script. Main is the object this Script is parented to.");self.script.textChanged.connect(self.apply_script);lay.addWidget(self.script)
+  self.log=QPlainTextEdit();self.log.setReadOnly(True);self.log.setMaximumHeight(135);self.log.setPlaceholderText("Test output and errors");lay.addWidget(self.log)
+  dock.setWidget(w);self.addDockWidget(Qt.BottomDockWidgetArea,dock)
+ def write_log(self,s):self.log.appendPlainText(s)
+ def snapshot(self):self.undo_stack.append(copy.deepcopy(self.scene.to_dict()));self.undo_stack=self.undo_stack[-60:];self.redo_stack.clear()
  def add_object(self,kind):
-  self.snapshot(); parent=self.selected if self.selected and self.scene.objects[self.selected].kind!="Script" else self.scene.root_id
-  obj=SceneObject(name={"Part":"Part","Sphere":"Sphere","Script":"Script"}[kind],kind=kind)
-  if kind=="Script": obj.script="# Parent object is available directly as Main.\n# Example: Main.Color = (1, 0.3, 0.2)\n\ndef update(dt):\n    pass\n"
-  self.scene.add(obj,parent); self.refresh_all(); self.select(obj.id)
+  if self.playing:return
+  self.snapshot();parent=self.selected if self.selected and self.scene.objects[self.selected].kind not in ("Script","Workspace") else self.scene.root_id
+  o=SceneObject(name=kind,kind=kind)
+  if kind=="Script":o.script="# This Script is parented to its object: Main\n\ndef on_start():\n    print('Started:', Main.Name)\n\ndef on_touch(other):\n    print(Main.Name, 'was touched')\n\ndef on_click():\n    print(Main.Name, 'was clicked')\n\ndef update(dt):\n    pass\n"
+  self.scene.add(o,parent);self.refresh_all();self.select(o.id)
  def refresh_all(self):
-  self._loading=True; self.tree.clear(); root=self.scene.objects[self.scene.root_id]; rootitem=QTreeWidgetItem([root.name,root.kind]); rootitem.setData(0,Qt.UserRole,root.id); self.tree.addTopLevelItem(rootitem)
-  def add(parent_item,parent_id):
-   for obj in self.scene.children(parent_id):
-    item=QTreeWidgetItem([obj.name,obj.kind]); item.setData(0,Qt.UserRole,obj.id); parent_item.addChild(item); add(item,obj.id)
-  add(rootitem,root.id); rootitem.setExpanded(True); self._loading=False
-  self.refresh_view(); self.update_properties()
- def refresh_view(self):
-  self.viewport.rebuild(self.scene)
+  self._loading=True;self.tree.clear();root=self.scene.objects[self.scene.root_id];ri=QTreeWidgetItem([root.name,root.kind]);ri.setData(0,Qt.UserRole,root.id);self.tree.addTopLevelItem(ri)
+  def add(p,pid):
+   for o in self.scene.children(pid):
+    it=QTreeWidgetItem([o.name,o.kind]);it.setData(0,Qt.UserRole,o.id);p.addChild(it);add(it,o.id)
+  add(ri,root.id);ri.setExpanded(True);self._loading=False;self.refresh_view();self.update_properties()
+ def refresh_view(self):self.viewport.rebuild(self.scene)
  def select(self,oid):
-  self.selected=oid; self.viewport.select(oid); self.update_properties(); self.load_script()
-  items=self.tree.findItems("",Qt.MatchContains|Qt.MatchRecursive,0)
-  for item in items:
-   if item.data(0,Qt.UserRole)==oid: self.tree.setCurrentItem(item); break
+  self.selected=oid;self.viewport.select(oid);self.update_properties();self.load_script()
+  for it in self.tree.findItems("",Qt.MatchContains|Qt.MatchRecursive,0):
+   if it.data(0,Qt.UserRole)==oid:self.tree.setCurrentItem(it);break
  def on_tree_select(self):
   if self._loading:return
-  item=self.tree.currentItem()
-  if item:self.selected=item.data(0,Qt.UserRole); self.viewport.select(self.selected); self.update_properties(); self.load_script()
+  it=self.tree.currentItem()
+  if it:self.selected=it.data(0,Qt.UserRole);self.viewport.select(self.selected);self.update_properties();self.load_script()
+ def on_tree_double_click(self,item,col):
+  oid=item.data(0,Qt.UserRole);obj=self.scene.objects.get(oid)
+  if obj and obj.kind!="Script" and self.playing:self.runner.dispatch("Clicked")
  def update_properties(self):
-  obj=self.scene.objects.get(self.selected)
+  o=self.scene.objects.get(self.selected)
+  vals={}
+  if o:vals={"name":o.name,"x":o.position[0],"y":o.position[1],"z":o.position[2],"rx":o.rotation[0],"ry":o.rotation[1],"rz":o.rotation[2],"sx":o.size[0],"sy":o.size[1],"sz":o.size[2],"mass":o.mass,"gravity_scale":o.gravity_scale,"friction":o.friction,"restitution":o.restitution,"transparency":o.transparency,"anchored":o.anchored,"can_collide":o.can_collide,"enabled":o.enabled}
   for k,w in self.fields.items():
-   w.blockSignals(True); w.setEnabled(bool(obj) and obj.kind!="Workspace")
-   if obj:
-    values={"name":obj.name,"x":obj.position[0],"y":obj.position[1],"z":obj.position[2],"rx":obj.rotation[0],"ry":obj.rotation[1],"rz":obj.rotation[2],"sx":obj.size[0],"sy":obj.size[1],"sz":obj.size[2],"mass":obj.mass,"gravity_scale":obj.gravity_scale,"friction":obj.friction,"restitution":obj.restitution,"transparency":obj.transparency,"anchored":obj.anchored,"can_collide":obj.can_collide,"enabled":obj.enabled}
-    if k in values:
-     if k=="name":w.setText(str(values[k]))
-     elif k in ("anchored","can_collide","enabled"):w.setChecked(values[k])
-     else:w.setValue(values[k])
+   w.blockSignals(True);w.setEnabled(bool(o) and o.kind!="Workspace")
+   if k in vals:
+    if k=="name":w.setText(vals[k])
+    elif k in ("anchored","can_collide","enabled"):w.setChecked(vals[k])
+    else:w.setValue(vals[k])
    w.blockSignals(False)
-  self.color_button.setEnabled(bool(obj) and obj.kind!="Workspace")
-  self.color_button.setText("Choose color…" if not obj else "Color: "+", ".join(f"{v:.2f}" for v in obj.color))
+  self.color_button.setEnabled(bool(o) and o.kind!="Workspace")
+  if o:self.color_button.setText("Color: "+", ".join(f"{x:.2f}" for x in o.color))
  def apply_properties(self,*_):
-  obj=self.scene.objects.get(self.selected)
-  if not obj or self._loading:return
-  self.snapshot()
-  obj.name=self.fields["name"].text() or obj.name
-  obj.position=[self.fields[k].value() for k in ("x","y","z")]; obj.rotation=[self.fields[k].value() for k in ("rx","ry","rz")]
-  obj.size=[max(.02,self.fields[k].value()) for k in ("sx","sy","sz")]
-  for k in ("mass","gravity_scale","friction","restitution","transparency"):setattr(obj,k,self.fields[k].value())
-  for k in ("anchored","can_collide","enabled"):setattr(obj,k,self.fields[k].isChecked())
+  o=self.scene.objects.get(self.selected)
+  if not o or self._loading or self.playing:return
+  self.snapshot();o.name=self.fields["name"].text() or o.name
+  o.position=[self.fields[k].value() for k in ("x","y","z")];o.rotation=[self.fields[k].value() for k in ("rx","ry","rz")];o.size=[max(.02,self.fields[k].value()) for k in ("sx","sy","sz")]
+  for k in ("mass","gravity_scale","friction","restitution","transparency"):setattr(o,k,self.fields[k].value())
+  for k in ("anchored","can_collide","enabled"):setattr(o,k,self.fields[k].isChecked())
   self.refresh_all()
  def choose_color(self):
-  obj=self.scene.objects.get(self.selected)
-  if not obj:return
-  c=QColorDialog.getColor(QColor.fromRgbF(*obj.color),self)
-  if c.isValid():self.snapshot();obj.color=[c.redF(),c.greenF(),c.blueF()];self.refresh_all();self.update_properties()
+  o=self.scene.objects.get(self.selected)
+  if o and not self.playing:
+   c=QColorDialog.getColor(QColor.fromRgbF(*o.color),self)
+   if c.isValid():self.snapshot();o.color=[c.redF(),c.greenF(),c.blueF()];self.refresh_all()
  def toggle_anchor(self):
-  obj=self.scene.objects.get(self.selected)
-  if obj:self.snapshot();obj.anchored=not obj.anchored;self.update_properties()
+  o=self.scene.objects.get(self.selected)
+  if o and not self.playing:self.snapshot();o.anchored=not o.anchored;self.update_properties()
  def delete_selected(self):
-  if not self.selected or self.selected==self.scene.root_id:return
-  self.snapshot();self.scene.remove(self.selected);self.selected=self.scene.root_id;self.refresh_all();self.select(self.selected)
+  if self.selected and self.selected!=self.scene.root_id and not self.playing:self.snapshot();self.scene.remove(self.selected);self.selected=self.scene.root_id;self.refresh_all()
  def tree_menu(self,pos):
-  item=self.tree.itemAt(pos)
-  if item:self.select(item.data(0,Qt.UserRole))
+  it=self.tree.itemAt(pos)
+  if it:self.select(it.data(0,Qt.UserRole))
   self.add_object("Script")
  def load_script(self):
-  obj=self.scene.objects.get(self.selected); self.script.blockSignals(True); self.script.setPlainText(obj.script if obj and obj.kind=="Script" else ""); self.script.setReadOnly(not(obj and obj.kind=="Script")); self.script.blockSignals(False)
+  o=self.scene.objects.get(self.selected);self.script.blockSignals(True);self.script.setPlainText(o.script if o and o.kind=="Script" else "");self.script.setReadOnly(not(o and o.kind=="Script") or self.playing)
+  self.trigger.setEnabled(bool(o and o.kind=="Script") and not self.playing)
+  if o and o.kind=="Script":self.trigger.setCurrentText(o.run_on)
+  self.script.blockSignals(False)
  def apply_script(self):
-  obj=self.scene.objects.get(self.selected)
-  if obj and obj.kind=="Script":obj.script=self.script.toPlainText()
- def run_scripts(self):
-  self.log.clear(); self.runner.run(); self.statusBar().showMessage("Scripts running")
- def stop_scripts(self):
-  self.runner.stop(); self.statusBar().showMessage("Stop requested")
+  o=self.scene.objects.get(self.selected)
+  if o and o.kind=="Script" and not self.playing:o.script=self.script.toPlainText()
+ def apply_trigger(self,value):
+  o=self.scene.objects.get(self.selected)
+  if o and o.kind=="Script" and not self.playing:o.run_on=value
+ def toggle_test(self):
+  if self.playing:self.stop_test()
+  else:self.start_test()
+ def start_test(self):
+  self.play_snapshot=copy.deepcopy(self.scene.to_dict());self.player=SceneObject(name="Player",kind="Part",position=[0,4,0],size=[1.2,2,1.2],color=[.2,.8,.35],anchored=False,mass=70,friction=.8)
+  self.scene.add(self.player);self.player_id=self.player.id;self.physics=PhysicsWorld(self.scene)
+  self.runner.scene=self.scene;self.runner.run();self.playing=True;self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
+  self.test_action.setText("▶ Resume / Stop");self.stop_action.setEnabled(True);self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, double-click an Explorer object to click it")
+  self.refresh_all()
+ def stop_test(self):
+  if not self.playing:return
+  self.timer.stop();self.runner.stop();self.scene=Scene.from_dict(self.play_snapshot);self.playing=False;self.keys=set()
+  self.test_action.setText("▶ Test");self.stop_action.setEnabled(False);self.refresh_all();self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id);self.statusBar().showMessage("Edit mode")
+ def tick(self):
+  dt=min(.05,time.monotonic()-self.last_tick);self.last_tick=time.monotonic();p=self.scene.objects.get(self.player_id)
+  if not p:return
+  vel=self.physics.velocity.setdefault(p.id,[0.,0.,0.]);speed=8.
+  vel[0]=(("D" in self.keys)-("A" in self.keys))*speed;vel[2]=(("S" in self.keys)-("W" in self.keys))*speed
+  if "SPACE" in self.keys and p.id in self.physics.grounded:vel[1]=10.
+  old={o.id:tuple(o.position) for o in self.scene.objects.values() if o.kind in ("Part","Sphere","SpawnLocation")}
+  self.physics.step(dt)
+  for oid,prev in old.items():
+   if oid==p.id:continue
+   o=self.scene.objects.get(oid)
+   if o and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:self.runner.dispatch("Touched")
+  self.refresh_view()
+ def keyPressEvent(self,e):
+  if self.playing:
+   k=e.key();mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"}
+   if k in mapping:self.keys.add(mapping[k]);e.accept();return
+  super().keyPressEvent(e)
+ def keyReleaseEvent(self,e):
+  mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE"}
+  if e.key() in mapping:self.keys.discard(mapping[e.key()]);e.accept();return
+  super().keyReleaseEvent(e)
  def save_project(self):
   if not self.path:self.path=QFileDialog.getSaveFileName(self,"Save project","","PyStudio Project (*.rbxpy)")[0]
   if self.path:
@@ -123,16 +163,15 @@ class Editor(QMainWindow):
  def open_project(self):
   path=QFileDialog.getOpenFileName(self,"Open project","","PyStudio Project (*.rbxpy)")[0]
   if path:
-   try:self.runner.stop();self.scene=load_project(path);self.path=path;self.selected=self.scene.root_id;self.refresh_all();self.select(self.selected)
+   try:self.stop_test();self.scene=load_project(path);self.path=path;self.selected=self.scene.root_id;self.refresh_all()
    except Exception as e:QMessageBox.critical(self,"Open failed",str(e))
  def new_project(self):
-  self.runner.stop();self.scene=Scene();self.path=None;self.selected=self.scene.root_id;self.refresh_all()
+  self.stop_test();self.scene=Scene();self.path=None;self.selected=self.scene.root_id;self.refresh_all()
  def undo(self):
-  if not self.undo_stack:return
-  import copy;self.redo_stack.append(copy.deepcopy(self.scene.to_dict()));self.scene=Scene.from_dict(self.undo_stack.pop());self.refresh_all()
+  if not getattr(self,"undo_stack",[]) or self.playing:return
+  self.scene=Scene.from_dict(self.undo_stack.pop());self.refresh_all()
  def redo(self):
-  if not self.redo_stack:return
-  import copy;self.undo_stack.append(copy.deepcopy(self.scene.to_dict()));self.scene=Scene.from_dict(self.redo_stack.pop());self.refresh_all()
-
+  if not getattr(self,"redo_stack",[]) or self.playing:return
+  self.scene=Scene.from_dict(self.redo_stack.pop());self.refresh_all()
 if __name__=="__main__":
- app=QApplication(sys.argv); app.setStyle("Fusion"); editor=Editor(); editor.show(); sys.exit(app.exec())
+ app=QApplication(sys.argv);app.setStyle("Fusion");w=Editor();w.show();sys.exit(app.exec())
