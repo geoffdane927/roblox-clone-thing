@@ -2,6 +2,7 @@
 import threading,time,traceback,math
 from types import SimpleNamespace
 from .scene import SceneObject
+from .camera import camera_forward
 class ScriptStopped(BaseException):pass
 class Vector3(SimpleNamespace):
  def __init__(self,x=0,y=0,z=0):
@@ -254,9 +255,8 @@ class ScriptRunner:
   self.stop();self.game_state=GameState();self.game_state.Started=True
   player=next((o for o in list(self.scene.objects.values()) if o.name=="Player" and o.enabled),None)
   if player:
-   yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
    self.game_state.CameraPosition=Vector3(player.position[0],player.position[1]+1.15,player.position[2])
-   self.game_state.CameraDirection=Vector3(math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch))
+   self.game_state.CameraDirection=Vector3(*camera_forward(self.camera_yaw,self.camera_pitch))
   run_event=threading.Event();self.stop_event=run_event;run_scripts={};self.scripts=run_scripts
   for s in list(self.scene.objects.values()):
    if s.kind!="Script" or not s.enabled:continue
