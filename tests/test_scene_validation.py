@@ -1,6 +1,9 @@
 import unittest
 from engine.scene import Scene,SceneObject
 class SceneValidationTests(unittest.TestCase):
+ def test_non_boolean_flags_use_safe_defaults(self):
+  o=SceneObject(anchored="false",can_collide=0,enabled=None)
+  self.assertTrue(o.anchored);self.assertTrue(o.can_collide);self.assertTrue(o.enabled)
  def test_invalid_vector_is_rejected(self):
   with self.assertRaises(ValueError):SceneObject(position=[0,float("nan"),0])
  def test_size_is_clamped_positive(self):
