@@ -10,7 +10,7 @@ python main.py
 On Windows, run `run.bat`.
 
 ## Editor features
-- 3D perspective viewport, grid, orbit/pan/zoom, parts and spheres.
+- 3D perspective viewport, grid, orbit/pan/zoom, parts, spheres and spawn locations.\n- Recursive duplication of objects and their child scripts.
 - Explorer hierarchy and object-parented Python scripts. A Script's parent is exposed as `Main`.
 - Properties for transforms, size, color, transparency, anchoring, collision, mass, gravity scale, friction and restitution.
 - Undo/redo and single-file `.rbxpy` project save/load.
