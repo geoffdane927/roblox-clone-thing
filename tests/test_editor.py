@@ -140,9 +140,7 @@ class EditorSmokeTests(unittest.TestCase):
   self.assertFalse(self.editor.test_menu.isEnabled())
  def test_graphics_settings_are_applied_to_viewport_and_frame_timer(self):
   self.editor.start_test()
-  self.editor.graphics_settings={"render_distance":400,"lighting":False,"grid":False,"fps":30}
-  self.editor.viewport.set_graphics_settings(self.editor.graphics_settings)
-  self.editor.timer.setInterval(round(1000/self.editor.graphics_settings["fps"]))
+  self.editor.apply_graphics_settings({"render_distance":400,"lighting":False,"grid":False,"fps":30})
   self.assertEqual(self.editor.viewport.graphics_settings["render_distance"],400)
   self.assertFalse(self.editor.viewport.graphics_settings["lighting"])
   self.assertFalse(self.editor.viewport.graphics_settings["grid"])
@@ -162,5 +160,15 @@ class EditorSmokeTests(unittest.TestCase):
    self.assertIn(loaded.id,self.editor.scene.objects)
    self.editor.stop_test()
    self.assertIn(loaded.id,self.editor.scene.objects)
+
+
+ def test_graphics_settings_are_clamped_and_invalid_fps_defaults(self):
+  self.editor.apply_graphics_settings({"render_distance":1,"lighting":False,"grid":True,"fps":75})
+  self.assertEqual(self.editor.graphics_settings["render_distance"],25)
+  self.assertEqual(self.editor.graphics_settings["fps"],60)
+  self.assertEqual(self.editor.timer.interval(),17)
+  self.editor.apply_graphics_settings({"render_distance":5000,"fps":120})
+  self.assertEqual(self.editor.graphics_settings["render_distance"],2000)
+  self.assertEqual(self.editor.timer.interval(),8)
 
 if __name__=="__main__":unittest.main()
