@@ -343,4 +343,30 @@ class PhysicsTests(unittest.TestCase):
   world.step(.01)
   self.assertGreater(world.angular_velocity[body.id][0],0.)
 
+
+ def test_player_pushes_dynamic_props_with_limited_mass_scaled_speed(self):
+  scene=Scene()
+  player=scene.add(SceneObject(name="Player",position=[0,100,0],size=[2,2,2],anchored=False,mass=70,gravity_scale=0))
+  light=scene.add(SceneObject(name="Crate",position=[2,100,0],size=[1,1,1],anchored=False,mass=1,gravity_scale=0))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(player.id,[8,0,0])
+  self.assertTrue(world.move_axis(player,0,2.,[player,light]))
+  self.assertGreater(world.velocity[light.id][0],0.)
+  self.assertLessEqual(world.velocity[light.id][0],3.25)
+ def test_player_pushes_heavy_props_less_than_light_props(self):
+  def pushed_speed(mass):
+   scene=Scene()
+   player=scene.add(SceneObject(name="Player",position=[0,100,0],size=[2,2,2],anchored=False,mass=70,gravity_scale=0))
+   prop=scene.add(SceneObject(name="Crate",position=[2,100,0],size=[1,1,1],anchored=False,mass=mass,gravity_scale=0))
+   world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(player.id,[8,0,0])
+   world.move_axis(player,0,2.,[player,prop])
+   return world.velocity.get(prop.id,[0,0,0])[0]
+  self.assertGreater(pushed_speed(1),pushed_speed(100))
+ def test_player_cannot_push_anchored_geometry(self):
+  scene=Scene()
+  player=scene.add(SceneObject(name="Player",position=[0,100,0],size=[2,2,2],anchored=False,mass=70,gravity_scale=0))
+  wall=scene.add(SceneObject(name="Wall",position=[2,100,0],size=[1,1,1],anchored=True))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.set_velocity(player.id,[8,0,0])
+  world.move_axis(player,0,2.,[player,wall])
+  self.assertNotIn(wall.id,world.velocity)
+
 if __name__=="__main__":unittest.main()
