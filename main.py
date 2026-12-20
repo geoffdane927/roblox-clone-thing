@@ -15,7 +15,7 @@ class Editor(QMainWindow):
  def __init__(self):
   super().__init__();self.setWindowTitle("PyStudio — Python Game Studio");self.resize(1500,940)
   self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False;self.spawn_default_ground=False;self.held_item_id=None;self.held_item_restore=None
-  self.viewport=SceneViewport();self.viewport.object_clicked.connect(self.on_viewport_clicked);self.setCentralWidget(self.viewport)
+  self.viewport=SceneViewport();self.viewport.object_clicked.connect(self.on_viewport_clicked);self.viewport.global_clicked.connect(self.on_viewport_global_clicked);self.setCentralWidget(self.viewport)
   self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts();self.build_test_menu()
   self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
   self.runner=ScriptRunner(self.scene,self.scene_changed.emit,self.script_output.emit)
@@ -42,10 +42,14 @@ class Editor(QMainWindow):
   obj=self.scene.objects.get(object_id)
   if obj is not None and obj.kind in ("Part","Sphere","SpawnLocation") and obj.enabled:
    self.runner.dispatch("Clicked",object_id)
-   if self.held_item_id is not None:
-    held=self.scene.objects.get(self.held_item_id)
-    if held is not None:self.runner.dispatch("Used",held.id)
-   elif obj.is_item:self.pickup_item(obj.id)
+   if self.held_item_id is None and obj.is_item:self.pickup_item(obj.id)
+
+ def on_viewport_global_clicked(self):
+  if not self.playing:return
+  self.runner.dispatch("GlobalClicked",None)
+  if self.held_item_id is not None:
+   held=self.scene.objects.get(self.held_item_id)
+   if held is not None:self.runner.dispatch("Used",held.id)
 
  def pickup_item(self,object_id):
   if not self.playing or self.held_item_id is not None:return False
@@ -537,8 +541,11 @@ class Editor(QMainWindow):
    held=self.scene.objects.get(self.held_item_id)
    if held is not None:
     yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
-    direction=[math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch)]
-    held.position=[p.position[i]+(1.15 if i==1 else 0.)+direction[i]*2.0 for i in range(3)]
+    forward_x=math.sin(yaw)*math.cos(pitch)
+    forward_y=math.sin(pitch)
+    forward_z=-math.cos(yaw)*math.cos(pitch)
+    # Scene coordinates are X (left/right), Y (up), Z (depth).
+    held.position=[p.position[0]+forward_x*2.0,p.position[1]+1.15+forward_y*2.0,p.position[2]+forward_z*2.0]
     held.rotation=[self.camera_pitch,self.camera_yaw,0.]
   self.viewport.set_first_person_camera([p.position[0],p.position[1]+1.15,p.position[2]],self.camera_yaw,self.camera_pitch);moving=self.moving_ids[:]
   if self.held_item_id is not None and self.held_item_id not in moving:moving.append(self.held_item_id)
@@ -551,9 +558,7 @@ class Editor(QMainWindow):
    self.viewport.release_mouse_capture();self.statusBar().showMessage("Mouse released — click the viewport to recapture; WASD still moves")
    return True
   if self.playing and event.type()==QEvent.MouseButtonPress and event.button()==Qt.LeftButton:
-   # Dispatch after the viewport has completed its raycast so a projectile
-   # spawned by GlobalClicked cannot become the object under that same click.
-   QTimer.singleShot(0,lambda:self.runner.dispatch("GlobalClicked",None) if self.playing else None)
+   # First-person viewport clicks are dispatched directly by SceneViewport.
   if self.playing and event.type() in (QEvent.KeyPress,QEvent.KeyRelease):
    mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT",Qt.Key_Q:"Q"};key=mapping.get(event.key())
    if key:
