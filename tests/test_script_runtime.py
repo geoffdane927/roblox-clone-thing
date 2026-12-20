@@ -48,8 +48,8 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.assertTrue(self.wait_for(lambda:any("start healthy" in x for x in self.output)))
   self.assertTrue(any("start failed" in x for x in self.output))
  def test_disabling_parent_stops_later_start_callbacks(self):
-  self.add_script("Start","def on_start():\\n Main.Enabled=False\\n")
-  self.add_script("Start","def on_start():\\n print('must not start')\\n")
+  self.add_script("Start","def on_start():\n Main.Enabled=False\n")
+  self.add_script("Start","def on_start():\n print('must not start')\n")
   self.runner.run()
   self.assertTrue(self.wait_for(lambda:not self.parent.enabled))
   self.assertFalse(any("must not start" in x for x in self.output))
