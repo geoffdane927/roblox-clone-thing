@@ -124,6 +124,35 @@ class ScriptRuntimeTests(unittest.TestCase):
   self.runner.run();self.runner.dispatch("Touched",self.parent.id)
   self.assertTrue(any("touch senses active" in line for line in self.output))
 
+ def test_workspace_can_spawn_npcs_and_apply_damage(self):
+  self.add_script("Manual","""def on_manual():
+ npc = workspace.SpawnNPC((0, 4, 0), health=60)
+ npc.TakeDamage(25)
+ print('npc:', npc.IsNPC, npc.Health, npc.MaxHealth)
+ npc.TakeDamage(50)
+ print('dead:', npc.Enabled)
+ """)
+  self.runner.run();self.runner.dispatch("Manual",self.parent.id)
+  self.assertTrue(any("npc: True 35.0 60.0" in line for line in self.output))
+  self.assertTrue(any("dead: False" in line for line in self.output))
+
+ def test_workspace_spawns_projectile_in_normalized_direction(self):
+  self.add_script("Manual","""def on_manual():
+ shot = workspace.SpawnProjectile((0, 2, 0), (0, 0, -2), speed=30, damage=15)
+ print('shot:', shot.IsProjectile, shot.Damage, shot.Position.z)
+ """)
+  self.runner.run();self.runner.dispatch("Manual",self.parent.id)
+  self.assertTrue(any("shot: True 15.0 0.0" in line for line in self.output))
+
+ def test_game_money_can_be_earned_and_spent(self):
+  self.add_script("Manual","""def on_manual():
+ game.AddMoney(150)
+ bought = game.SpendMoney(100)
+ print('money:', bought, game.Money)
+ """)
+  self.runner.run();self.runner.dispatch("Manual",self.parent.id)
+  self.assertTrue(any("money: True 50.0" in line for line in self.output))
+
  def test_proxy_exposes_customizable_constraint_properties(self):
   body=self.scene.add(SceneObject(name="DoorBody"))
   joint=self.scene.add(SceneObject(name="Spring",kind="Spring",connected_to=body.id),self.parent.id)
