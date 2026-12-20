@@ -255,22 +255,36 @@ class PhysicsWorld:
                 if joint.kind=="Rope":
                     error=max(0.,distance-joint.length)
                     if error<=0:continue
+                    # A taut rope removes only outward radial velocity.
+                    va=self.velocity.setdefault(a.id,[0.,0.,0.]);vb=self.velocity.setdefault(b.id,[0.,0.,0.])
+                    normal=[delta[i]/distance for i in range(3)]
+                    relative=sum((vb[i]-va[i])*normal[i] for i in range(3))
+                    if relative>0:
+                        impulse=relative/total
+                        for i in range(3):
+                            va[i]+=normal[i]*impulse*wa
+                            vb[i]-=normal[i]*impulse*wb
                     correction=error
                 elif joint.kind=="Spring":
                     error=distance-joint.length
-                    if abs(error)<1e-7:continue
-                    # Distribute a timestep-dependent compliance over iterations.
-                    fraction=1.0-math.exp(-max(0.0,joint.stiffness)*dt*dt)
-                    correction=error*fraction/passes
-                    # Damping removes velocity along the spring direction.
                     va=self.velocity.setdefault(a.id,[0.,0.,0.]);vb=self.velocity.setdefault(b.id,[0.,0.,0.])
-                    relative=sum((vb[i]-va[i])*delta[i]/distance for i in range(3))
-                    damp=max(0.,min(1.,joint.damping*dt/(1.+joint.damping*dt)))
-                    impulse=relative*damp/total
+                    normal=[delta[i]/distance for i in range(3)]
+                    relative=sum((vb[i]-va[i])*normal[i] for i in range(3))
+                    # Implicit spring-damper impulse remains stable at high
+                    # stiffness/damping and is distributed by inverse mass.
+                    denominator=1.0+(joint.stiffness*dt*dt+joint.damping*dt)*total
+                    impulse=-(joint.stiffness*error+joint.damping*relative)*dt/denominator
+                    impulse=max(-self.MAX_SPEED/total,min(self.MAX_SPEED/total,impulse))
                     for i in range(3):
-                        va[i]+=delta[i]/distance*impulse*wa
-                        vb[i]-=delta[i]/distance*impulse*wb
+                        va[i]-=normal[i]*impulse*wa
+                        vb[i]+=normal[i]*impulse*wb
+                    continue
                 elif joint.kind in ("Hinge","Motor","BallSocket","Weld"):
+                    # A rigid attachment shares translational velocity at its anchors.
+                    va=self.velocity.setdefault(a.id,[0.,0.,0.]);vb=self.velocity.setdefault(b.id,[0.,0.,0.])
+                    for i in range(3):
+                        impulse=(vb[i]-va[i])/total
+                        va[i]+=impulse*wa;vb[i]-=impulse*wb
                     correction=distance
                 else:continue
                 for i in range(3):
