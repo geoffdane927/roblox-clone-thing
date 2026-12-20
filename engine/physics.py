@@ -51,6 +51,10 @@ class PhysicsWorld:
         bodies=[o for o in list(self.scene.objects.values()) if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled]
         solids=[o for o in bodies if o.can_collide]
         dynamic=[o for o in bodies if not o.anchored]
+        active_ids={o.id for o in dynamic}
+        for oid in list(self.velocity):
+            if oid not in active_ids:self.velocity.pop(oid,None)
+        self.grounded.intersection_update(active_ids)
         max_speed=max((max(abs(v) for v in self.velocity.get(o.id,[0.,0.,0.])) for o in dynamic),default=0.)
         min_size=min((max(.1,min(o.size)) for o in dynamic),default=1.)
         steps=max(1,min(16,int(math.ceil(max_speed*dt/max(.05,min_size*.35)))))
