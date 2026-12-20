@@ -22,6 +22,8 @@ class SceneViewport(gl.GLViewWidget):
         surface_format.setSwapInterval(1)
         self.setFormat(surface_format)
         self.setFocusPolicy(Qt.StrongFocus)
+        # Qt otherwise emits mouseMoveEvent only while a button is held.
+        self.setMouseTracking(True)
         self.setBackgroundColor((30,34,43))
         self.setCameraPosition(distance=22,elevation=22,azimuth=45)
         self.first_person=False; self.camera_yaw=0.0; self.camera_pitch=0.0; self._ignore_mouse_warp=False; self._mouse_look_active=False; self._fp_position=(0.0,0.0,0.0)
@@ -84,10 +86,11 @@ class SceneViewport(gl.GLViewWidget):
         self._last_mouse_pos=None
         self.crosshair.show()
         self._position_crosshair()
-        # Never grab the application mouse: that blocks menus and dialogs.
-        # Mouse look starts only after clicking inside the viewport.
-        self._mouse_look_active=False
-        self.unsetCursor()
+        # Start mouse look immediately; no mouse button is required.
+        self._mouse_look_active=True
+        self.setCursor(Qt.BlankCursor)
+        QCursor.setPos(self.mapToGlobal(self.rect().center()))
+        self._ignore_mouse_warp=True
 
     def release_mouse_capture(self):
         self._mouse_look_active=False
@@ -241,9 +244,10 @@ class SceneViewport(gl.GLViewWidget):
         super().mouseMoveEvent(event)
 
     def leaveEvent(self,event):
-        # Moving to the menu bar or a dialog releases viewport mouse-look.
-        self.release_mouse_capture()
-        super().leaveEvent(event)
+        # Cursor recentering can generate a synthetic Leave event.
+        # Keep first-person look active until Esc or an explicit UI action.
+        if not self._mouse_look_active:
+            super().leaveEvent(event)
 
     def _camera_center(self):
         center=self.opts.get("center")
