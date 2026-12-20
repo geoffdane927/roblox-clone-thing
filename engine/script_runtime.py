@@ -31,7 +31,7 @@ class ScriptRunner:
   return {"Main":ObjectProxy(parent,self.changed),"workspace":workspace,"Vector3":Vector3,"wait":lambda t=.03:self.stop_event.wait(max(0,min(float(t),10))),"print":log,"math":__import__("math"),"time":time,
    "__builtins__":{"abs":abs,"min":min,"max":max,"round":round,"range":range,"len":len,"float":float,"int":int,"str":str,"bool":bool,"list":list,"tuple":tuple,"enumerate":enumerate}}
  def run(self):
-  self.stop_event.clear();self.scripts={}
+  self.stop();self.stop_event.clear();self.scripts={}
   for s in list(self.scene.objects.values()):
    if s.kind!="Script" or not s.enabled:continue
    try:
@@ -49,13 +49,20 @@ class ScriptRunner:
       try:env["update"](dt)
       except Exception:self.output(traceback.format_exc());self.scripts.pop(s.id,None)
     self.changed()
-  threading.Thread(target=loop,daemon=True).start()
+  self.thread=threading.Thread(target=loop,daemon=True);self.thread.start()
  def dispatch(self,event,target_id=None,*args):
   names={"Touched":"on_touch","Clicked":"on_click","KeyPressed":"on_key","Manual":"on_manual"}
+  if event=="Touched" and not args:
+   player=next((o for o in self.scene.objects.values() if o.name=="Player" and o.kind!="Script"),None)
+   if player:args=(ObjectProxy(player,self.changed),)
   for s,env in list(self.scripts.values()):
    if s.run_on!=event or (target_id is not None and s.parent_id!=target_id):continue
    fn=env.get(names.get(event,""))
    if callable(fn):
     try:fn(*args)
     except Exception:self.output(traceback.format_exc())
- def stop(self):self.stop_event.set();self.scripts.clear()
+ def stop(self):
+  self.stop_event.set();self.scripts.clear()
+  thread=getattr(self,"thread",None)
+  if thread and thread.is_alive() and thread is not threading.current_thread():thread.join(timeout=.25)
+  self.thread=None
