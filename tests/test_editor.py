@@ -57,7 +57,7 @@ class EditorSmokeTests(unittest.TestCase):
   self.assertEqual(set(self.editor.scene.objects),before)
  def test_runtime_script_updates_explorer_and_locks_properties(self):
   parent=self.editor.scene.objects[self.editor.selected]
-  self.editor.scene.add(SceneObject(name="Rename",kind="Script",run_on="Start",script="def on_start():\\n Main.Name='RuntimeName'\\n"),parent.id)
+  self.editor.scene.add(SceneObject(name="Rename",kind="Script",run_on="Start",script="def on_start():\n Main.Name='RuntimeName'\n"),parent.id)
   self.editor.refresh_all();self.editor.start_test()
   self.assertEqual(parent.name,"RuntimeName")
   self.assertFalse(self.editor.fields["x"].isEnabled())
