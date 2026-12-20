@@ -206,7 +206,7 @@ class PhysicsWorld:
                 self.joint_angles[joint.id]=clamped
                 desired=math.radians((clamped-old_angle)/max(dt,1e-9))
                 current=sum((wb[i]-wa[i])*axis[i] for i in range(3))
-                correction=(desired-current-.5*relative_alpha*dt)/total
+                correction=(desired-current)/total
                 for i in range(3):
                     if ia:wa[i]-=axis[i]*correction*ia
                     if ib:wb[i]+=axis[i]*correction*ib
