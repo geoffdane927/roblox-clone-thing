@@ -24,7 +24,7 @@ class SceneViewport(gl.GLViewWidget):
             mesh=gl.MeshData.sphere(rows=16,cols=24) if obj.kind=="Sphere" else self._cube(obj.size)
             color=list(obj.color)+[1.0-obj.transparency]
             item=gl.GLMeshItem(meshdata=mesh,smooth=obj.kind=="Sphere",shader="shaded",drawEdges=True,edgeColor=(.12,.14,.18,1),color=color)
-            item.translate(*obj.position)
+            if obj.kind == "Sphere": item.scale(max(.02,obj.size[0])/2,max(.02,obj.size[1])/2,max(.02,obj.size[2])/2)\n            item.translate(*obj.position)
             if any(obj.rotation): item.rotate(obj.rotation[0],1,0,0); item.rotate(obj.rotation[1],0,1,0); item.rotate(obj.rotation[2],0,0,1)
             self.addItem(item); self.meshes[obj.id]=item
             if obj.id==self.selected: item.setColor((1.0,.72,.18,1))
