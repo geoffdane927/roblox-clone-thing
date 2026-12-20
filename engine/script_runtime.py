@@ -26,7 +26,9 @@ class ObjectProxy:
    if k=="Name":
     if not isinstance(val,str) or not val.strip():raise ValueError("Name must be a non-empty string")
     o.name=val.strip()[:256]
-   elif k in ("Anchored","CanCollide","Enabled"):setattr(o,p[k],bool(val))
+   elif k in ("Anchored","CanCollide","Enabled"):
+    if not isinstance(val,bool):raise ValueError(k+" must be a boolean")
+    setattr(o,p[k],val)
    else:
     number=float(val)
     if not math.isfinite(number):raise ValueError(k+" must be finite")
