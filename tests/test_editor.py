@@ -12,6 +12,10 @@ class FakeViewport(QWidget):
  def rebuild(self,scene):self.scene=scene
  def select(self,object_id):self.selected=object_id
  def follow(self,position):self.camera_target=position
+ def enter_first_person(self):self.first_person=True
+ def exit_first_person(self):self.first_person=False
+ def release_mouse_capture(self):self.mouse_released=True
+ def set_first_person_camera(self,position,yaw,pitch):self.camera_target=position;self.camera_yaw=yaw;self.camera_pitch=pitch
  def update_positions(self,scene,object_ids):self.updated_ids=list(object_ids)
  def set_graphics_settings(self,settings):self.graphics_settings=dict(settings)
 
@@ -82,7 +86,9 @@ class EditorSmokeTests(unittest.TestCase):
   self.editor.start_test()
   self.assertTrue(self.editor.playing)
   self.assertIn(self.editor.player_id,self.editor.scene.objects)
+  self.assertTrue(self.editor.viewport.first_person)
   self.editor.stop_test()
+  self.assertFalse(self.editor.viewport.first_person)
   self.assertFalse(self.editor.playing)
   self.assertEqual(set(self.editor.scene.objects),before)
  def test_character_visuals_spawn_around_player_body(self):
@@ -96,6 +102,7 @@ class EditorSmokeTests(unittest.TestCase):
   self.editor._tick_impl()
   velocity=self.editor.physics.velocity[self.editor.player_id]
   self.assertAlmostEqual((velocity[0]**2+velocity[2]**2)**.5,8.,places=5)
+  self.assertAlmostEqual(velocity[2],-velocity[0],places=5)
   self.assertIn(self.editor.player_id,self.editor.viewport.updated_ids)
   self.editor.stop_test()
  def test_space_key_dispatches_keypressed_script(self):
