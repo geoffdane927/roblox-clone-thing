@@ -44,7 +44,7 @@ The Play graphics dialog controls render distance, shaded lighting, MSAA anti-al
 
 ## Scripting
 
-Scripts are parented to scene objects. The parent object is exposed as `Main`. Supported callbacks include `on_start` / `on_game_started`, `on_touch(other)`, `on_click`, `on_global_click`, `on_use`, `on_key(key)`, `update(dt)` and manual callbacks. The `game` object exposes event flags (`game.Started`, `game.Touched`, `game.Clicked`, `game.GlobalClicked`, `game.Used`, `game.Damaged`, `game.Died`, `game.Spawned`) for ordinary `if` statements inside the matching callback. It also supports `on_damaged(amount, source)`, `on_died(source)` and `on_spawned()` callbacks. `game.CameraPosition` and `game.CameraDirection` are live `Vector3` values. `game.Money`, `game.AddMoney(amount)` and `game.SpendMoney(cost)` provide a shared tycoon economy.
+Scripts are parented to scene objects. The parent object is exposed as `Main`. Supported callbacks include `on_start` / `on_game_started`, `on_touch(other)`, `on_click`, `on_global_click`, `on_use`, `on_key(key)`, `update(dt)` and manual callbacks. The `game` object exposes event flags (`game.Started`, `game.Touched`, `game.Clicked`, `game.GlobalClicked`, `game.Used`, `game.Damaged`, `game.Died`, `game.Spawned`, `game.Update`, `game.KeyPressed`, and `game.Manual`) for ordinary `if` statements inside the matching callback. It also supports `on_damaged(amount, source)`, `on_died(source)` and `on_spawned()` callbacks. `game.CameraPosition` and `game.CameraDirection` are live `Vector3` values. `game.Money`, `game.AddMoney(amount)` and `game.SpendMoney(cost)` provide a shared tycoon economy.
 
 ```python
 def on_start():
