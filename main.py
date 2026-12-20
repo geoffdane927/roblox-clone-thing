@@ -13,7 +13,7 @@ class Editor(QMainWindow):
  script_output=Signal(str)
  def __init__(self):
   super().__init__();self.setWindowTitle("PyStudio — Python Game Studio");self.resize(1500,940)
-  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False;self.spawn_default_ground=False
+  self.scene=Scene();self.selected=None;self.path=None;self.undo_stack=[];self.redo_stack=[];self.playing=False;self.keys=set();self.last_tick=time.monotonic();self._loading=False;self._script_edit_snapshot=False;self.spawn_default_ground=False;self.held_item_id=None;self.held_item_restore=None
   self.viewport=SceneViewport();self.viewport.object_clicked.connect(self.on_viewport_clicked);self.setCentralWidget(self.viewport)
   self.build_toolbar();self.build_explorer();self.build_properties();self.build_scripts();self.build_test_menu()
   self.scene_changed.connect(self.refresh_view);self.script_output.connect(self.write_log)
@@ -39,6 +39,34 @@ class Editor(QMainWindow):
   obj=self.scene.objects.get(object_id)
   if obj is not None and obj.kind in ("Part","Sphere","SpawnLocation") and obj.enabled:
    self.runner.dispatch("Clicked",object_id)
+   if self.held_item_id is not None:
+    held=self.scene.objects.get(self.held_item_id)
+    if held is not None:self.runner.dispatch("Used",held.id)
+   elif obj.is_item:self.pickup_item(obj.id)
+
+ def pickup_item(self,object_id):
+  if not self.playing or self.held_item_id is not None:return False
+  obj=self.scene.objects.get(object_id)
+  if obj is None or not obj.is_item or obj.kind not in ("Part","Sphere","SpawnLocation"):return False
+  self.held_item_id=object_id;self.held_item_restore=(obj.anchored,obj.can_collide)
+  obj.anchored=True;obj.can_collide=False
+  self.statusBar().showMessage("Holding "+obj.name+" — click to use, Q to drop")
+  return True
+
+ def drop_held_item(self):
+  if not self.playing or self.held_item_id is None:return False
+  obj=self.scene.objects.get(self.held_item_id);player=self.scene.objects.get(getattr(self,"player_id",None))
+  if obj is not None and player is not None:
+   yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
+   direction=[math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch)]
+   obj.position=[player.position[i]+(1.15 if i==1 else 0.)+direction[i]*2.2 for i in range(3)]
+   if self.held_item_restore is not None:obj.anchored,obj.can_collide=self.held_item_restore
+   if not obj.anchored:
+    self.physics.velocity[obj.id]=self.physics.velocity.get(player.id,[0.,0.,0.])[:]
+    self.physics._reported_velocity[obj.id]=self.physics.velocity[obj.id][:]
+    self.physics.previous_position[obj.id]=obj.position[:];self.physics.last_position[obj.id]=obj.position[:]
+  self.held_item_id=None;self.held_item_restore=None;self.statusBar().showMessage("Item dropped")
+  return True
 
  def show_graphics_settings(self):
   if not self.playing:return
@@ -112,7 +140,7 @@ class Editor(QMainWindow):
   dock.setWidget(w);self.addDockWidget(Qt.LeftDockWidgetArea,dock)
  def build_scripts(self):
   dock=QDockWidget("Script",self);w=QWidget();lay=QVBoxLayout(w)
-  row=QHBoxLayout();row.addWidget(QLabel("Run when:"));self.trigger=QComboBox();self.trigger.addItems(["Start","Touched","Clicked","Update","Manual","KeyPressed"]);self.trigger.currentTextChanged.connect(self.apply_trigger);row.addWidget(self.trigger);row.addStretch();lay.addLayout(row)
+  row=QHBoxLayout();row.addWidget(QLabel("Run when:"));self.trigger=QComboBox();self.trigger.addItems(["Start","Touched","Clicked","GlobalClicked","Used","Update","Manual","KeyPressed"]);self.trigger.currentTextChanged.connect(self.apply_trigger);row.addWidget(self.trigger);row.addStretch();lay.addLayout(row)
   self.script=QPlainTextEdit();self.script.setPlaceholderText("Python script. Main is the object this Script is parented to.");self.script.textChanged.connect(self.apply_script);lay.addWidget(self.script)
   self.log=QPlainTextEdit();self.log.setReadOnly(True);self.log.setMaximumHeight(135);self.log.setPlaceholderText("Test output and errors");lay.addWidget(self.log)
   dock.setWidget(w);self.addDockWidget(Qt.BottomDockWidgetArea,dock)
@@ -406,7 +434,7 @@ class Editor(QMainWindow):
   for name,kind,offset,size,color in [("Head","Sphere",[0,1.65,0],[.7,.7,.7],[.85,.68,.5]),("Torso","Part",[0,.35,0],[1.1,1.3,.55],[.2,.45,.9]),("LeftArm","Part",[-.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("RightArm","Part",[.8,.35,0],[.4,1.25,.45],[.85,.68,.5]),("LeftLeg","Part",[-.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35]),("RightLeg","Part",[.3,-1.05,0],[.48,1.1,.5],[.18,.22,.35])]:
    part=SceneObject(name=name,kind=kind,position=[self.player.position[i]+offset[i] for i in range(3)],size=size,color=color,anchored=True,can_collide=False)
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
-  self.physics=PhysicsWorld(self.scene);self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.
+  self.physics=PhysicsWorld(self.scene);self.touching=set();self.touching_pairs=set();self.jump_buffer=0.;self.coyote_timer=0.;self.held_item_id=None;self.held_item_restore=None
   # Point the initial camera at nearby level geometry instead of always looking
   # down -Z, which can leave all placed parts behind the player.
   character_ids={part.id for part,_ in self.character_parts}|{self.player_id}
@@ -483,6 +511,13 @@ class Editor(QMainWindow):
     if oid not in self.touching:self.runner.dispatch("Touched",oid)
   self.touching=new_touching
   for part,offset in self.character_parts:part.position=[p.position[i]+offset[i] for i in range(3)]
+  if self.held_item_id is not None:
+   held=self.scene.objects.get(self.held_item_id)
+   if held is not None:
+    yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
+    direction=[math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch)]
+    held.position=[p.position[i]+(1.15 if i==1 else 0.)+direction[i]*2.0 for i in range(3)]
+    held.rotation=[self.camera_pitch,self.camera_yaw,0.]
   self.viewport.set_first_person_camera([p.position[0],p.position[1]+1.15,p.position[2]],self.camera_yaw,self.camera_pitch);self.viewport.update_positions(self.scene,self.moving_ids)
  def eventFilter(self,obj,event):
   # Menus and modal dialogs must receive their own keyboard input.
@@ -491,12 +526,15 @@ class Editor(QMainWindow):
   if self.playing and event.type()==QEvent.KeyPress and event.key()==Qt.Key_Escape:
    self.viewport.release_mouse_capture();self.statusBar().showMessage("Mouse released — click the viewport to recapture; WASD still moves")
    return True
+  if self.playing and event.type()==QEvent.MouseButtonPress and event.button()==Qt.LeftButton:
+   self.runner.dispatch("GlobalClicked",None)
   if self.playing and event.type() in (QEvent.KeyPress,QEvent.KeyRelease):
-   mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT"};key=mapping.get(event.key())
+   mapping={Qt.Key_W:"W",Qt.Key_A:"A",Qt.Key_S:"S",Qt.Key_D:"D",Qt.Key_Space:"SPACE",Qt.Key_Shift:"SHIFT",Qt.Key_Q:"Q"};key=mapping.get(event.key())
    if key:
     if event.type()==QEvent.KeyPress:
      if key not in self.keys:
       if key=="SPACE":self.jump_buffer=.12
+      if key=="Q":self.drop_held_item()
       self.runner.dispatch("KeyPressed",None,key)
      self.keys.add(key)
     else:self.keys.discard(key)
