@@ -34,6 +34,7 @@ class SceneObject:
     run_on:str="Start"
     def __post_init__(self):
         if not isinstance(self.name,str) or not self.name.strip(): self.name="Object"
+        self.name=self.name.strip()[:256]
         if not isinstance(self.kind,str) or self.kind not in ("Workspace","Part","Sphere","SpawnLocation","Script"): self.kind="Part"
         self.position=_triple(self.position,[0,0,0])
         self.rotation=_triple(self.rotation,[0,0,0])
@@ -84,7 +85,7 @@ class Scene:
     def from_dict(cls,data):
         if not isinstance(data,dict): raise ValueError("Scene data must be an object")
         raw_objects=data.get("objects",[])
-        if not isinstance(raw_objects,list) or len(raw_objects)>100000: raise ValueError("Invalid or oversized scene object list")
+        if not isinstance(raw_objects,list) or len(raw_objects)>50000: raise ValueError("Invalid or oversized scene object list")
         scene=cls()
         for raw in raw_objects:
             try:
