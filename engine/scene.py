@@ -1,49 +1,105 @@
-"""Scene graph and serializable object model."""
+"""Validated scene graph and serializable object model."""
 from dataclasses import dataclass,field,asdict
 from uuid import uuid4
-def uid():return uuid4().hex
+import math
+
+def uid(): return uuid4().hex
+
+def _triple(value, default, *, positive=False):
+    if not isinstance(value,(list,tuple)) or len(value)!=3: value=default
+    result=[float(x) for x in value]
+    if not all(math.isfinite(x) for x in result): raise ValueError("Vector values must be finite")
+    if positive: result=[max(.02,x) for x in result]
+    return result
+
 @dataclass
 class SceneObject:
- name:str="Part";kind:str="Part";id:str=field(default_factory=uid);parent_id:str|None=None
- position:list[float]=field(default_factory=lambda:[0.,0.,0.]);rotation:list[float]=field(default_factory=lambda:[0.,0.,0.]);size:list[float]=field(default_factory=lambda:[2.,2.,2.]);color:list[float]=field(default_factory=lambda:[.55,.68,.85])
- anchored:bool=True;can_collide:bool=True;mass:float=1.;gravity_scale:float=1.;friction:float=.5;restitution:float=0.;transparency:float=0.;script:str="";enabled:bool=True;run_on:str="Start"
- def to_dict(self):return asdict(self)
- @classmethod
- def from_dict(cls,d):
-  o=cls(**{k:v for k,v in d.items() if k in cls.__dataclass_fields__})
-  for k in ("position","rotation","size","color"):
-   v=getattr(o,k)
-   if not isinstance(v,(list,tuple)) or len(v)!=3:v=[2.,2.,2.] if k=="size" else [0.,0.,0.]
-   setattr(o,k,[float(x) for x in v])
-  o.mass=max(.001,float(o.mass));o.gravity_scale=float(o.gravity_scale);o.friction=max(0.,float(o.friction));o.restitution=min(1.,max(0.,float(o.restitution)));o.transparency=min(1.,max(0.,float(o.transparency)))
-  if o.run_on not in ("Start","Touched","Clicked","Update","Manual"):o.run_on="Start"
-  return o
+    name:str="Part"
+    kind:str="Part"
+    id:str=field(default_factory=uid)
+    parent_id:str|None=None
+    position:list[float]=field(default_factory=lambda:[0.,0.,0.])
+    rotation:list[float]=field(default_factory=lambda:[0.,0.,0.])
+    size:list[float]=field(default_factory=lambda:[2.,2.,2.])
+    color:list[float]=field(default_factory=lambda:[.55,.68,.85])
+    anchored:bool=True
+    can_collide:bool=True
+    mass:float=1.
+    gravity_scale:float=1.
+    friction:float=.5
+    restitution:float=0.
+    transparency:float=0.
+    script:str=""
+    enabled:bool=True
+    run_on:str="Start"
+    def __post_init__(self):
+        if not isinstance(self.name,str) or not self.name.strip(): self.name="Object"
+        if not isinstance(self.kind,str) or self.kind not in ("Workspace","Part","Sphere","SpawnLocation","Script"): self.kind="Part"
+        self.position=_triple(self.position,[0,0,0])
+        self.rotation=_triple(self.rotation,[0,0,0])
+        self.size=_triple(self.size,[2,2,2],positive=True)
+        self.color=[min(1.,max(0.,x)) for x in _triple(self.color,[.55,.68,.85])]
+        for k,lo,hi in (("mass",.001,1e9),("gravity_scale",-1000.,1000.),("friction",0.,1000.),("restitution",0.,1.),("transparency",0.,1.)):
+            value=float(getattr(self,k))
+            if not math.isfinite(value): raise ValueError(k+" must be finite")
+            setattr(self,k,min(hi,max(lo,value)))
+        self.anchored=bool(self.anchored);self.can_collide=bool(self.can_collide);self.enabled=bool(self.enabled)
+        if not isinstance(self.script,str): self.script=""
+        if len(self.script)>2_000_000: raise ValueError("Script exceeds 2 MB")
+        if self.run_on not in ("Start","Touched","Clicked","Update","Manual"): self.run_on="Start"
+    def to_dict(self): return asdict(self)
+    @classmethod
+    def from_dict(cls,data):
+        if not isinstance(data,dict): raise ValueError("Scene object must be an object")
+        allowed=cls.__dataclass_fields__
+        values={k:v for k,v in data.items() if k in allowed}
+        return cls(**values)
+
 class Scene:
- def __init__(self):self.root_id="workspace";self.objects={self.root_id:SceneObject(name="Workspace",kind="Workspace",id=self.root_id)}
- def add(self,o,parent_id=None):
-  parent_id=parent_id or self.root_id
-  if parent_id not in self.objects:parent_id=self.root_id
-  if o.id in self.objects:o.id=uid()
-  o.parent_id=parent_id;self.objects[o.id]=o;return o
- def children(self,p):return [o for o in self.objects.values() if o.parent_id==p]
- def descendants(self,oid):
-  r=[]
-  for c in self.children(oid):r.append(c.id);r.extend(self.descendants(c.id))
-  return r
- def remove(self,oid):
-  if oid!=self.root_id and oid in self.objects:
-   for k in self.descendants(oid):self.objects.pop(k,None)
-   self.objects.pop(oid,None)
- def to_dict(self):return {"format":"pystudio-scene","version":2,"objects":[o.to_dict() for o in self.objects.values()]}
- @classmethod
- def from_dict(cls,d):
-  s=cls();s.objects={}
-  for raw in d.get("objects",[]):
-   try:
-    o=SceneObject.from_dict(raw)
-    if o.id not in s.objects:s.objects[o.id]=o
-   except (TypeError,ValueError):pass
-  if s.root_id not in s.objects:s.objects[s.root_id]=SceneObject(name="Workspace",kind="Workspace",id=s.root_id)
-  for o in s.objects.values():
-   if o.id!=s.root_id and o.parent_id not in s.objects:o.parent_id=s.root_id
-  return s
+    def __init__(self):
+        self.root_id="workspace"
+        self.objects={self.root_id:SceneObject(name="Workspace",kind="Workspace",id=self.root_id)}
+    def add(self,obj,parent_id=None):
+        if not isinstance(obj,SceneObject): raise TypeError("Expected SceneObject")
+        parent_id=parent_id or self.root_id
+        if parent_id not in self.objects: parent_id=self.root_id
+        if obj.id in self.objects: obj.id=uid()
+        obj.parent_id=parent_id;self.objects[obj.id]=obj
+        return obj
+    def children(self,parent_id): return [o for o in self.objects.values() if o.parent_id==parent_id]
+    def descendants(self,oid):
+        result=[];seen={oid};stack=[oid]
+        while stack:
+            parent=stack.pop()
+            for child in self.children(parent):
+                if child.id not in seen:
+                    seen.add(child.id);result.append(child.id);stack.append(child.id)
+        return result
+    def remove(self,oid):
+        if oid==self.root_id or oid not in self.objects:return
+        for key in self.descendants(oid):self.objects.pop(key,None)
+        self.objects.pop(oid,None)
+    def to_dict(self):return {"format":"pystudio-scene","version":2,"objects":[o.to_dict() for o in self.objects.values()]}
+    @classmethod
+    def from_dict(cls,data):
+        if not isinstance(data,dict): raise ValueError("Scene data must be an object")
+        raw_objects=data.get("objects",[])
+        if not isinstance(raw_objects,list) or len(raw_objects)>100000: raise ValueError("Invalid or oversized scene object list")
+        scene=cls()
+        for raw in raw_objects:
+            try:
+                obj=SceneObject.from_dict(raw)
+                if not isinstance(obj.id,str) or not obj.id or obj.id==scene.root_id or obj.id in scene.objects: continue
+                scene.objects[obj.id]=obj
+            except (TypeError,ValueError,OverflowError): continue
+        # Restore a single canonical workspace root.
+        scene.objects[scene.root_id]=SceneObject(name="Workspace",kind="Workspace",id=scene.root_id)
+        for obj in scene.objects.values():
+            if obj.id!=scene.root_id and (obj.parent_id not in scene.objects or obj.parent_id==obj.id):obj.parent_id=scene.root_id
+        # Break any parent cycles deterministically.
+        for obj in list(scene.objects.values()):
+            seen={obj.id};parent=obj.parent_id
+            while parent and parent!=scene.root_id and parent in scene.objects:
+                if parent in seen: obj.parent_id=scene.root_id;break
+                seen.add(parent);parent=scene.objects[parent].parent_id
+        return scene
