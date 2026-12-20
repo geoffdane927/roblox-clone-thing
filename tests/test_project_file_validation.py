@@ -23,7 +23,7 @@ class ProjectFileValidationTests(unittest.TestCase):
    with self.assertRaises(ValueError):load_project(p)
  def test_save_rejects_non_utf8_script_text(self):
   scene=Scene();script=scene.add(SceneObject(name="Logic",kind="Script"))
-  script.script="\\ud800"
+  script.script="\ud800"
   with tempfile.TemporaryDirectory() as d:
    with self.assertRaises(ValueError):save_project(Path(d)/"surrogate.rbxpy",scene)
  def test_save_rejects_scene_mutated_beyond_script_limit(self):
