@@ -2,8 +2,11 @@
 import math
 class PhysicsWorld:
     def __init__(self,scene,gravity=(0.,-24.,0.)):
-        self.scene=scene;self.gravity=tuple(float(x) for x in gravity)
+        self.scene=scene
+        try:self.gravity=tuple(float(x) for x in gravity)
+        except (TypeError,ValueError,OverflowError) as exc:raise ValueError("Gravity must be three finite values") from exc
         if len(self.gravity)!=3 or not all(math.isfinite(x) for x in self.gravity):raise ValueError("Gravity must be three finite values")
+        self.gravity=tuple(max(-10000.,min(10000.,x)) for x in self.gravity)
         self.velocity={};self.grounded=set()
     def set_velocity(self,oid,value):
         try:v=[float(x) for x in value]
@@ -41,7 +44,8 @@ class PhysicsWorld:
             if velocity[axis]*direction<0:velocity[axis]=0.
             if axis==1 and direction>0:self.grounded.add(obj.id)
     def step(self,dt):
-        dt=float(dt)
+        try:dt=float(dt)
+        except (TypeError,ValueError,OverflowError):return
         if not math.isfinite(dt) or dt<=0:return
         dt=min(dt,.1)
         bodies=[o for o in list(self.scene.objects.values()) if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled]
@@ -56,7 +60,7 @@ class PhysicsWorld:
                 v=self.velocity.setdefault(obj.id,[0.,0.,0.]);self.grounded.discard(obj.id)
                 self.resolve_overlaps(obj,solids)
                 for axis in (0,2,1):
-                    v[axis]+=self.gravity[axis]*obj.gravity_scale*sub
+                    v[axis]=max(-10000.,min(10000.,v[axis]+self.gravity[axis]*obj.gravity_scale*sub))
                     if self.move_axis(obj,axis,v[axis]*sub,solids):
                         if axis==1 and v[axis]<0:self.grounded.add(obj.id);v[axis]=max(0.,-v[axis]*obj.restitution)
                         else:v[axis]=0.
