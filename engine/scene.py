@@ -76,12 +76,15 @@ class Scene:
         return obj
     def children(self,parent_id): return [o for o in self.objects.values() if o.parent_id==parent_id]
     def descendants(self,oid):
+        by_parent={}
+        for child in self.objects.values():
+            by_parent.setdefault(child.parent_id,[]).append(child.id)
         result=[];seen={oid};stack=[oid]
         while stack:
             parent=stack.pop()
-            for child in self.children(parent):
-                if child.id not in seen:
-                    seen.add(child.id);result.append(child.id);stack.append(child.id)
+            for child_id in by_parent.get(parent,[]):
+                if child_id not in seen:
+                    seen.add(child_id);result.append(child_id);stack.append(child_id)
         return result
     def remove(self,oid):
         if oid==self.root_id or oid not in self.objects:return
@@ -104,10 +107,14 @@ class Scene:
         scene.objects[scene.root_id]=SceneObject(name="Workspace",kind="Workspace",id=scene.root_id)
         for obj in scene.objects.values():
             if obj.id!=scene.root_id and (obj.parent_id not in scene.objects or obj.parent_id==obj.id):obj.parent_id=scene.root_id
-        # Break any parent cycles deterministically.
-        for obj in list(scene.objects.values()):
-            seen={obj.id};parent=obj.parent_id
-            while parent and parent!=scene.root_id and parent in scene.objects:
-                if parent in seen: obj.parent_id=scene.root_id;break
-                seen.add(parent);parent=scene.objects[parent].parent_id
+        # Break parent cycles in linear time, including hostile deep chains.
+        state={scene.root_id:2}
+        for start_id in scene.objects:
+            if state.get(start_id)==2:continue
+            path=[];current=start_id
+            while current!=scene.root_id and current in scene.objects and state.get(current,0)==0:
+                state[current]=1;path.append(current);current=scene.objects[current].parent_id
+            if current!=scene.root_id and state.get(current)==1 and path:
+                scene.objects[path[-1]].parent_id=scene.root_id
+            for object_id in path:state[object_id]=2
         return scene
