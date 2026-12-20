@@ -11,7 +11,7 @@ class SceneViewport(gl.GLViewWidget):
         self.setBackgroundColor((30,34,43))
         self.setCameraPosition(distance=22,elevation=22,azimuth=45)
         self.grid=gl.GLGridItem(); self.grid.setSize(40,40); self.grid.setSpacing(1,1); self.addItem(self.grid)
-        self.meshes={}; self.selected=None; self._scene=None
+        self.meshes={}; self._mesh_state={}; self.selected=None; self._scene=None
         axis=gl.GLAxisItem(); axis.setSize(3,3,3); self.addItem(axis)
     def _cube(self, size):
         x,y,z=[max(.02,float(v))/2 for v in size]
@@ -19,22 +19,45 @@ class SceneViewport(gl.GLViewWidget):
         faces=np.array([[0,1,2],[0,2,3],[4,6,5],[4,7,6],[0,4,5],[0,5,1],[1,5,6],[1,6,2],[2,6,7],[2,7,3],[3,7,4],[3,4,0]])
         return gl.MeshData(vertexes=verts,faces=faces)
     def rebuild(self,scene):
+        """Synchronize visible meshes without recreating unchanged geometry."""
         self._scene=scene
-        for item in self.meshes.values(): self.removeItem(item)
-        self.meshes={}
-        for obj in scene.objects.values():
-            if obj.kind not in ("Part","Sphere","SpawnLocation"): continue
-            mesh=gl.MeshData.sphere(rows=16,cols=24) if obj.kind=="Sphere" else self._cube(obj.size)
-            color=list(obj.color)+[1.0-obj.transparency]
-            item=gl.GLMeshItem(meshdata=mesh,smooth=obj.kind=="Sphere",shader="shaded",drawEdges=obj.transparency<.999,edgeColor=(.12,.14,.18,1),color=color)
-            if obj.kind == "Sphere": item.scale(max(.02,obj.size[0])/2,max(.02,obj.size[1])/2,max(.02,obj.size[2])/2)
+        desired={o.id:o for o in scene.objects.values()
+                 if o.kind in ("Part","Sphere","SpawnLocation") and o.enabled}
+        for object_id in list(self.meshes):
+            if object_id not in desired:
+                self.removeItem(self.meshes.pop(object_id))
+                self._mesh_state.pop(object_id,None)
+        for obj in desired.values():
+            signature=(obj.kind,tuple(obj.size),obj.transparency)
+            if obj.id not in self.meshes or self._mesh_state.get(obj.id)!=signature:
+                old=self.meshes.pop(obj.id,None)
+                if old is not None:self.removeItem(old)
+                mesh=gl.MeshData.sphere(rows=16,cols=24) if obj.kind=="Sphere" else self._cube(obj.size)
+                item=gl.GLMeshItem(meshdata=mesh,smooth=obj.kind=="Sphere",shader="shaded",
+                                   drawEdges=obj.transparency<.999,edgeColor=(.12,.14,.18,1),
+                                   color=tuple(obj.color)+(1.0-obj.transparency,))
+                self.addItem(item);self.meshes[obj.id]=item;self._mesh_state[obj.id]=signature
+            item=self.meshes[obj.id]
+            item.resetTransform()
+            if obj.kind=="Sphere":item.scale(max(.02,obj.size[0])/2,max(.02,obj.size[1])/2,max(.02,obj.size[2])/2)
             item.translate(*obj.position)
-            if any(obj.rotation): item.rotate(obj.rotation[0],1,0,0); item.rotate(obj.rotation[1],0,1,0); item.rotate(obj.rotation[2],0,0,1)
-            self.addItem(item); self.meshes[obj.id]=item
-            if obj.id==self.selected: item.setColor((1.0,.72,.18,1))
+            if any(obj.rotation):
+                item.rotate(obj.rotation[0],1,0,0);item.rotate(obj.rotation[1],0,1,0);item.rotate(obj.rotation[2],0,0,1)
+            self._set_item_color(obj.id,obj)
+    def _set_item_color(self,object_id,obj):
+        item=self.meshes.get(object_id)
+        if item is None:return
+        if object_id==self.selected:
+            item.setColor((1.0,.72,.18,1.0-obj.transparency))
+        else:
+            item.setColor(tuple(obj.color)+(1.0-obj.transparency,))
     def follow(self,position):
         self.opts["center"]=QVector3D(float(position[0]),float(position[1]),float(position[2]))
         self.update()
     def select(self,object_id):
+        previous=self.selected
         self.selected=object_id
-        if self._scene is not None: self.rebuild(self._scene)
+        if self._scene is not None:
+            for oid in {previous,object_id}:
+                obj=self._scene.objects.get(oid)
+                if obj is not None:self._set_item_color(oid,obj)
