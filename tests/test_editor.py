@@ -31,6 +31,8 @@ class EditorSmokeTests(unittest.TestCase):
   self.assertNotIn(duplicate.id,self.editor.scene.objects)
   self.editor.redo()
   self.assertEqual(len([o for o in self.editor.scene.objects.values() if o.name.endswith("Copy")]),1)
+  restored=next(o for o in self.editor.scene.objects.values() if o.name.endswith("Copy"))
+  self.editor.select(restored.id)
   self.editor.delete_selected()
   self.assertEqual(self.editor.selected,self.editor.scene.root_id)
  def test_unchanged_properties_do_not_create_undo_entry(self):
