@@ -9,7 +9,8 @@ def _triple(value, default, *, positive=False):
     if not isinstance(value,(list,tuple)) or len(value)!=3: value=default
     result=[float(x) for x in value]
     if not all(math.isfinite(x) for x in result): raise ValueError("Vector values must be finite")
-    if positive: result=[max(.02,x) for x in result]
+    if positive: result=[min(1e7,max(.02,x)) for x in result]
+    else: result=[min(1e7,max(-1e7,x)) for x in result]
     return result
 
 @dataclass
@@ -35,6 +36,8 @@ class SceneObject:
     def __post_init__(self):
         if not isinstance(self.name,str) or not self.name.strip(): self.name="Object"
         self.name=self.name.strip()[:256]
+        if not isinstance(self.id,str) or not self.id or len(self.id)>128: raise ValueError("Object id must be a non-empty string of at most 128 characters")
+        if self.parent_id is not None and (not isinstance(self.parent_id,str) or len(self.parent_id)>128): self.parent_id=None
         if not isinstance(self.kind,str) or self.kind not in ("Workspace","Part","Sphere","SpawnLocation","Script"): self.kind="Part"
         self.position=_triple(self.position,[0,0,0])
         self.rotation=_triple(self.rotation,[0,0,0])
@@ -62,7 +65,9 @@ class Scene:
         self.objects={self.root_id:SceneObject(name="Workspace",kind="Workspace",id=self.root_id)}
     def add(self,obj,parent_id=None):
         if not isinstance(obj,SceneObject): raise TypeError("Expected SceneObject")
+        if not isinstance(obj.id,str) or not obj.id or len(obj.id)>128: raise ValueError("Invalid object id")
         parent_id=parent_id or self.root_id
+        if not isinstance(parent_id,str): parent_id=self.root_id
         if parent_id not in self.objects: parent_id=self.root_id
         if obj.id in self.objects: obj.id=uid()
         obj.parent_id=parent_id;self.objects[obj.id]=obj
