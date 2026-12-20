@@ -105,7 +105,7 @@ class Editor(QMainWindow):
   if it:self.selected=it.data(0,Qt.UserRole);self.viewport.select(self.selected);self.update_properties();self.load_script()
  def on_tree_double_click(self,item,col):
   oid=item.data(0,Qt.UserRole);obj=self.scene.objects.get(oid)
-  if obj and obj.kind!="Script" and self.playing:self.runner.dispatch("Clicked",oid)
+  if obj and obj.kind not in ("Script","Workspace") and obj.enabled and self.playing:self.runner.dispatch("Clicked",oid)
  def update_properties(self):
   o=self.scene.objects.get(self.selected)
   vals={}
@@ -218,12 +218,11 @@ class Editor(QMainWindow):
   vel=self.physics.velocity.setdefault(p.id,[0.,0.,0.]);speed=8.
   vel[0]=(("D" in self.keys)-("A" in self.keys))*speed;vel[2]=(("S" in self.keys)-("W" in self.keys))*speed
   if "SPACE" in self.keys and p.id in self.physics.grounded:vel[1]=10.
-  old={o.id:tuple(o.position) for o in self.scene.objects.values() if o.kind in ("Part","Sphere","SpawnLocation")}
   self.physics.step(dt);new_touching=set()
-  for oid,prev in old.items():
+  for oid,o in list(self.scene.objects.items()):
+   if o.kind not in ("Part","Sphere","SpawnLocation"):continue
    if oid==p.id:continue
-   o=self.scene.objects.get(oid)
-   if o and o.enabled and o.kind in ("Part","Sphere","SpawnLocation") and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
+   if o and oid!=p.id and o.enabled and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
     new_touching.add(oid)
     if oid not in self.touching:self.runner.dispatch("Touched",oid)
   self.touching=new_touching
