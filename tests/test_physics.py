@@ -177,4 +177,20 @@ class PhysicsTests(unittest.TestCase):
   PhysicsWorld(scene,gravity=(0,0,0)).step(.1)
   self.assertAlmostEqual(b.position[0],10.,places=5)
 
+
+ def test_accumulated_torque_changes_angular_velocity_and_rotation(self):
+  scene=Scene();body=scene.add(SceneObject(position=[0,100,0],anchored=False,gravity_scale=0))
+  world=PhysicsWorld(scene,gravity=(0,0,0));world.apply_torque(body.id,[0,100,0]);world.step(.1)
+  self.assertGreater(world.angular_velocity[body.id][1],0.)
+  self.assertGreater(body.rotation[1],0.)
+  self.assertNotIn(body.id,world.torques)
+ def test_hinge_motor_respects_angle_limits(self):
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],anchored=True))
+  body=scene.add(SceneObject(position=[2,100,0],anchored=False,gravity_scale=0))
+  joint=SceneObject(kind="Motor",connected_to=body.id,motor_speed=360.,max_torque=1e9,limits_enabled=True,lower_limit=-5.,upper_limit=5.)
+  scene.add(joint,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.step(.1)
+  self.assertLessEqual(world.joint_angles[joint.id],5.0001)
+  self.assertGreaterEqual(world.joint_angles[joint.id],-5.0001)
+  self.assertLessEqual(body.rotation[1],5.1)
+
 if __name__=="__main__":unittest.main()
