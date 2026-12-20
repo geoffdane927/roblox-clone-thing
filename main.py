@@ -122,13 +122,16 @@ class Editor(QMainWindow):
   vals={}
   if o:vals={"name":o.name,"x":o.position[0],"y":o.position[1],"z":o.position[2],"rx":o.rotation[0],"ry":o.rotation[1],"rz":o.rotation[2],"sx":o.size[0],"sy":o.size[1],"sz":o.size[2],"mass":o.mass,"gravity_scale":o.gravity_scale,"friction":o.friction,"restitution":o.restitution,"transparency":o.transparency,"anchored":o.anchored,"can_collide":o.can_collide,"enabled":o.enabled}
   for k,w in self.fields.items():
-   w.blockSignals(True);w.setEnabled(bool(o) and o.kind!="Workspace" and not self.playing)
+   w.blockSignals(True)
+   editable=bool(o) and o.kind!="Workspace" and not self.playing
+   if o and o.kind=="Script" and k not in ("name","enabled"):editable=False
+   w.setEnabled(editable)
    if k in vals:
     if k=="name":w.setText(vals[k])
     elif k in ("anchored","can_collide","enabled"):w.setChecked(vals[k])
     else:w.setValue(vals[k])
    w.blockSignals(False)
-  self.color_button.setEnabled(bool(o) and o.kind!="Workspace" and not self.playing)
+  self.color_button.setEnabled(bool(o) and o.kind in ("Part","Sphere","SpawnLocation") and not self.playing)
   if o:self.color_button.setText("Color: "+", ".join(f"{x:.2f}" for x in o.color))
  def apply_properties(self,*_):
   o=self.scene.objects.get(self.selected)
@@ -147,12 +150,12 @@ class Editor(QMainWindow):
   self.refresh_all()
  def choose_color(self):
   o=self.scene.objects.get(self.selected)
-  if o and not self.playing:
+  if o and o.kind in ("Part","Sphere","SpawnLocation") and not self.playing:
    c=QColorDialog.getColor(QColor.fromRgbF(*o.color),self)
    if c.isValid():self.snapshot();o.color=[c.redF(),c.greenF(),c.blueF()];self.refresh_all()
  def toggle_anchor(self):
   o=self.scene.objects.get(self.selected)
-  if o and o.kind!="Workspace" and not self.playing:
+  if o and o.kind in ("Part","Sphere","SpawnLocation") and not self.playing:
    self.snapshot();o.anchored=not o.anchored;self.update_properties();self.refresh_view()
  def delete_selected(self):
   if self.selected and self.selected!=self.scene.root_id and not self.playing:self.snapshot();self.scene.remove(self.selected);self.selected=self.scene.root_id;self.refresh_all()
