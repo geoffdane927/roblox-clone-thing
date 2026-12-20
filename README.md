@@ -33,7 +33,7 @@ def on_touch():
 def on_click():
     Main.Anchored = not Main.Anchored
 
-# Select Update for a per-frame callback.
+# Select Manual and press Run Script while testing.\ndef on_manual():\n    print("Manually fired")\n\n# Select Update for a per-frame callback.
 def update(dt):
     Main.Rotation = (0, Main.Rotation.y + 90 * dt, 0)
 ```
