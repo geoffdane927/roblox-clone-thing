@@ -518,7 +518,7 @@ class Editor(QMainWindow):
      self.runner.dispatch("Touched",a.id,ObjectProxy(b,self.scene_changed.emit,self.scene,self.physics,self.runner.dispatch))
      self.runner.dispatch("Touched",b.id,ObjectProxy(a,self.scene_changed.emit,self.scene,self.physics,self.runner.dispatch))
   self.touching_pairs=current_contacts
-  for oid,o in list(list(self.scene.objects.items())):
+  for oid,o in list(self.scene.objects.items()):
    if o.kind not in ("Part","Sphere","SpawnLocation"):continue
    if oid==p.id:continue
    if o and oid!=p.id and o.parent_id!=p.id and o.enabled and frozenset((p.id,oid)) not in current_contacts and abs(p.position[0]-o.position[0])<(p.size[0]+o.size[0])/2 and abs(p.position[2]-o.position[2])<(p.size[2]+o.size[2])/2 and abs(p.position[1]-o.position[1])<(p.size[1]+o.size[1])/2:
