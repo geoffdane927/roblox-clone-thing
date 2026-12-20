@@ -1,4 +1,4 @@
-import sys,time,copy
+import sys,time,copy,traceback
 from PySide6.QtCore import Qt,Signal,QTimer
 from PySide6.QtGui import QAction,QColor
 from PySide6.QtWidgets import *
@@ -61,7 +61,7 @@ class Editor(QMainWindow):
   def add(p,pid):
    for o in self.scene.children(pid):
     it=QTreeWidgetItem([o.name,o.kind]);it.setData(0,Qt.UserRole,o.id);p.addChild(it);add(it,o.id)
-  add(ri,root.id);ri.setExpanded(True);self._loading=False;self.refresh_view();self.update_properties()
+  add(ri,root.id);ri.setExpanded(True);self._loading=False;self.refresh_view();self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id)
  def refresh_view(self):self.viewport.rebuild(self.scene)
  def select(self,oid):
   self.selected=oid;self.viewport.select(oid);self.update_properties();self.load_script()
@@ -112,7 +112,8 @@ class Editor(QMainWindow):
  def load_script(self):
   o=self.scene.objects.get(self.selected);self.script.blockSignals(True);self.script.setPlainText(o.script if o and o.kind=="Script" else "");self.script.setReadOnly(not(o and o.kind=="Script") or self.playing)
   self.trigger.setEnabled(bool(o and o.kind=="Script") and not self.playing)
-  if o and o.kind=="Script":self.trigger.setCurrentText(o.run_on)
+  if o and o.kind=="Script":
+   self.trigger.blockSignals(True);self.trigger.setCurrentText(o.run_on);self.trigger.blockSignals(False)
   self.script.blockSignals(False)
  def apply_script(self):
   o=self.scene.objects.get(self.selected)
@@ -147,6 +148,10 @@ class Editor(QMainWindow):
   self.timer.stop();self.runner.stop();self.scene=Scene.from_dict(self.play_snapshot);self.playing=False;self.keys=set()
   self.test_action.setText("▶ Test");self.stop_action.setEnabled(False);self.refresh_all();self.select(self.selected if self.selected in self.scene.objects else self.scene.root_id);self.statusBar().showMessage("Edit mode")
  def tick(self):
+  try:self._tick_impl()
+  except Exception:
+   self.write_log(traceback.format_exc());self.stop_test()
+ def _tick_impl(self):
   dt=min(.05,time.monotonic()-self.last_tick);self.last_tick=time.monotonic();p=self.scene.objects.get(self.player_id)
   if not p:return
   vel=self.physics.velocity.setdefault(p.id,[0.,0.,0.]);speed=8.
@@ -176,6 +181,8 @@ class Editor(QMainWindow):
   if e.key() in mapping:self.keys.discard(mapping[e.key()]);e.accept();return
   super().keyReleaseEvent(e)
  def save_project(self):
+  if self.playing:
+   self.statusBar().showMessage("Stop Test before saving the edit project.");return
   if not self.path:self.path=QFileDialog.getSaveFileName(self,"Save project","","PyStudio Project (*.rbxpy)")[0]
   if self.path:
    try:save_project(self.path,self.scene);self.statusBar().showMessage("Saved "+self.path)
@@ -193,5 +200,7 @@ class Editor(QMainWindow):
  def redo(self):
   if not self.redo_stack or self.playing:return
   self.undo_stack.append(copy.deepcopy(self.scene.to_dict()));self.scene=Scene.from_dict(self.redo_stack.pop());self.refresh_all()
+ def closeEvent(self,event):
+  self.stop_test();event.accept()
 if __name__=="__main__":
  app=QApplication(sys.argv);app.setStyle("Fusion");w=Editor();w.show();sys.exit(app.exec())
