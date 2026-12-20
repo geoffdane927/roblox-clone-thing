@@ -24,7 +24,7 @@ class Editor(QMainWindow):
   self.statusBar().showMessage("Edit mode — create a scene, then press Test")
  def build_test_menu(self):
   self.test_menu=self.menuBar().addMenu("Test")
-  self.graphics_action=QAction("Graphics Settings…",self);self.graphics_action.triggered.connect(self.show_graphics_settings);self.test_menu.addAction(self.graphics_action)
+  self.graphics_action=QAction("Graphics Settings…",self);self.graphics_action.setShortcut(Qt.Key_F1);self.graphics_action.triggered.connect(self.show_graphics_settings);self.test_menu.addAction(self.graphics_action)
   self.load_game_action=QAction("Load Game from File…",self);self.load_game_action.triggered.connect(self.load_game_file);self.test_menu.addAction(self.load_game_action)
   self.test_menu.addSeparator();self.menu_stop_action=QAction("Stop Test",self);self.menu_stop_action.triggered.connect(self.stop_test);self.test_menu.addAction(self.menu_stop_action)
   self.test_menu.setEnabled(False)
@@ -262,7 +262,7 @@ class Editor(QMainWindow):
    self.scene.add(part,self.player_id);self.character_parts.append((part,offset))
   self.physics=PhysicsWorld(self.scene);self.touching=set();self.jump_buffer=0.;self.coyote_timer=0.
   self.runner.scene=self.scene;self.playing=True;self.runner.run();self.keys=set();self.last_tick=time.monotonic();self.timer.start(16)
-  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.test_menu.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump, Esc not bound; use the Test menu for settings and loading games")
+  self.test_action.setText("■ Stop Test");self.stop_action.setEnabled(True);self.test_menu.setEnabled(True);self.timer.setInterval(max(1,round(1000/self.graphics_settings["fps"])));self.script.setReadOnly(True);self.statusBar().showMessage("Play mode — WASD move, Space jump; press F1 or use the Test menu for settings and loading games")
   self.refresh_all();self.viewport.setFocus()
  def stop_test(self):
   if not self.playing:return
