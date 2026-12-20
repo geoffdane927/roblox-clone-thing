@@ -2,12 +2,14 @@
 import math
 import numpy as np
 import pyqtgraph.opengl as gl
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QVector3D, QCursor, QSurfaceFormat
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QVector3D, QCursor, QSurfaceFormat, QMatrix4x4
 from OpenGL import GL
 from PySide6.QtWidgets import QLabel
 
 class SceneViewport(gl.GLViewWidget):
+    object_clicked=Signal(str)
+
     def __init__(self,parent=None):
         super().__init__(parent)
         # Request a multisampled framebuffer before Qt creates the GL context.
@@ -22,7 +24,7 @@ class SceneViewport(gl.GLViewWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.setBackgroundColor((30,34,43))
         self.setCameraPosition(distance=22,elevation=22,azimuth=45)
-        self.first_person=False; self.camera_yaw=0.0; self.camera_pitch=0.0; self._ignore_mouse_warp=False
+        self.first_person=False; self.camera_yaw=0.0; self.camera_pitch=0.0; self._ignore_mouse_warp=False; self._fp_position=(0.0,0.0,0.0)
         self.crosshair=QLabel("+",self); self.crosshair.setAlignment(Qt.AlignCenter)
         self.crosshair.setStyleSheet("QLabel { color: white; font-size: 24px; font-weight: bold; background: transparent; }")
         self.crosshair.setAttribute(Qt.WA_TransparentForMouseEvents,True); self.crosshair.hide()
@@ -99,9 +101,73 @@ class SceneViewport(gl.GLViewWidget):
             return
         self.camera_yaw=float(yaw)
         self.camera_pitch=max(-85.0,min(85.0,float(pitch)))
-        self.setCameraPosition(pos=QVector3D(*[float(v) for v in position]),
-                               distance=0.05,elevation=-self.camera_pitch,
-                               azimuth=-self.camera_yaw)
+        self._fp_position=tuple(float(v) for v in position)
+        self.update()
+
+    def viewMatrix(self):
+        """First-person camera uses the engine's Y-up world and WASD yaw convention."""
+        if not self.first_person:
+            return super().viewMatrix()
+        yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
+        forward=QVector3D(math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch))
+        eye=QVector3D(*self._fp_position)
+        matrix=QMatrix4x4()
+        matrix.lookAt(eye,eye+forward,QVector3D(0,1,0))
+        return matrix
+
+    @staticmethod
+    def _inverse_rotate(rotation,vector):
+        x,y,z=np.radians(rotation)
+        cx,sx=np.cos(x),np.sin(x);cy,sy=np.cos(y),np.sin(y);cz,sz=np.cos(z),np.sin(z)
+        vx,vy,vz=[float(v) for v in vector]
+        vx,vy=cz*vx+sz*vy,-sz*vx+cz*vy
+        vx,vz=cy*vx-sy*vz,sy*vx+cy*vz
+        vy,vz=cx*vy+sx*vz,-sx*vy+cx*vz
+        return np.array([vx,vy,vz],dtype=float)
+
+    def raycast(self,screen_x,screen_y):
+        """Pick the nearest physical object along the first-person view ray."""
+        if not self.first_person or self.width()<=0 or self.height()<=0 or self._scene is None:
+            return None
+        nx=2.0*float(screen_x)/self.width()-1.0
+        ny=1.0-2.0*float(screen_y)/self.height()
+        yaw=math.radians(self.camera_yaw);pitch=math.radians(self.camera_pitch)
+        forward=np.array([math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch)])
+        right=np.array([math.cos(yaw),0.0,math.sin(yaw)])
+        up=np.cross(right,forward);up/=max(1e-12,np.linalg.norm(up))
+        tangent=math.tan(math.radians(30.0))
+        direction=forward+right*(nx*self.width()/self.height()*tangent)+up*(ny*tangent)
+        direction/=max(1e-12,np.linalg.norm(direction))
+        origin=np.asarray(self._fp_position,dtype=float)
+        nearest=None;nearest_t=float("inf")
+        for obj in self._scene.objects.values():
+            if obj.kind not in ("Part","Sphere","SpawnLocation") or not obj.enabled or obj.transparency>=1.0:
+                continue
+            local_origin=self._inverse_rotate(obj.rotation,origin-np.asarray(obj.position,dtype=float))
+            local_direction=self._inverse_rotate(obj.rotation,direction)
+            half=np.maximum(np.asarray(obj.size,dtype=float)*.5,.01)
+            if obj.kind=="Sphere":
+                a=float(np.sum((local_direction/half)**2))
+                b=2.0*float(np.sum(local_origin*local_direction/(half*half)))
+                c=float(np.sum((local_origin/half)**2)-1.0)
+                disc=b*b-4*a*c
+                if disc<0 or a<1e-12:continue
+                roots=((-b-math.sqrt(disc))/(2*a),(-b+math.sqrt(disc))/(2*a))
+                hit=next((t for t in roots if t>=0),None)
+            else:
+                t_min=0.0;t_max=float("inf");valid=True
+                for axis in range(3):
+                    if abs(local_direction[axis])<1e-10:
+                        if abs(local_origin[axis])>half[axis]:valid=False;break
+                    else:
+                        t1=(-half[axis]-local_origin[axis])/local_direction[axis]
+                        t2=(half[axis]-local_origin[axis])/local_direction[axis]
+                        t_min=max(t_min,min(t1,t2));t_max=min(t_max,max(t1,t2))
+                        if t_min>t_max:valid=False;break
+                hit=t_min if valid and t_max>=0 else None
+            if hit is not None and hit<nearest_t:
+                nearest_t=hit;nearest=obj.id
+        return nearest
 
     def _position_crosshair(self):
         self.crosshair.setGeometry((self.width()-32)//2,(self.height()-32)//2,32,32)
@@ -112,6 +178,11 @@ class SceneViewport(gl.GLViewWidget):
 
     def mousePressEvent(self,event):
         if self.first_person:
+            if event.button()==Qt.LeftButton and self.mouseGrabber() is self:
+                target=self.raycast(event.position().x(),event.position().y())
+                if target is not None:self.object_clicked.emit(target)
+                event.accept()
+                return
             self.setFocus(Qt.MouseFocusReason)
             self.setCursor(Qt.BlankCursor)
             if self.mouseGrabber() is not self:
