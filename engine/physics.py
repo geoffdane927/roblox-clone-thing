@@ -193,6 +193,7 @@ class PhysicsWorld:
             for i in range(3):omega[i]+=axis[i]*delta*sign
         old_angle=self.joint_angles.get(joint.id,0.)
         angle=old_angle+math.degrees((projection+delta)*dt)
+        angle=max(-1e9,min(1e9,angle))
         self.joint_angles[joint.id]=angle
         if joint.limits_enabled:
             clamped=max(joint.lower_limit,min(joint.upper_limit,angle))
@@ -276,6 +277,9 @@ class PhysicsWorld:
                     shift=delta[i]/distance*correction
                     if wa:a.position[i]+=shift*wa/total
                     if wb:b.position[i]-=shift*wb/total
+        for obj in self.scene.objects.values():
+            if obj.kind in ("Part","Sphere","SpawnLocation"):
+                obj.position=[max(-self.MAX_POSITION,min(self.MAX_POSITION,x)) for x in obj.position]
         # Integrate angular velocity after motor impulses have been applied.
         for obj in self.scene.objects.values():
             if self._inverse_mass(obj)<=0:continue
@@ -326,6 +330,7 @@ class PhysicsWorld:
                                     change=tangent[i]/tl*jt
                                     va[i]-=change*wa;vb[i]+=change*wb
             for obj in dynamic:
+                obj.position=[max(-self.MAX_POSITION,min(self.MAX_POSITION,x)) for x in obj.position]
                 oid=obj.id;v=self.velocity.get(oid)
                 if v is not None:
                     self.previous_position[oid]=[obj.position[i]-v[i]*dt for i in range(3)]
