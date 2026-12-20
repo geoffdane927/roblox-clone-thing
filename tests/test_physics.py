@@ -34,4 +34,18 @@ class PhysicsTests(unittest.TestCase):
   world=PhysicsWorld(Scene())
   with self.assertRaises(ValueError):world.set_velocity("missing",[1,2])
   with self.assertRaises(ValueError):world.set_velocity("missing",[1,float("inf"),3])
+  with self.assertRaises(ValueError):world.set_velocity("missing",None)
+ def test_invalid_gravity_is_rejected(self):
+  with self.assertRaises(ValueError):PhysicsWorld(Scene(),gravity=(0,float("nan"),0))
+  with self.assertRaises(ValueError):PhysicsWorld(Scene(),gravity=(0,1))
+ def test_body_spawned_overlapping_floor_is_resolved(self):
+  scene=Scene();scene.add(SceneObject(name="Floor",position=[0,0,0],size=[10,1,10],anchored=True))
+  body=scene.add(SceneObject(name="Player",position=[0,.2,0],size=[1,2,1],anchored=False))
+  world=PhysicsWorld(scene);world.step(1/60)
+  self.assertGreaterEqual(body.position[1],1.49)
+ def test_thin_wall_cannot_be_tunnelled_through(self):
+  scene=Scene();scene.add(SceneObject(name="Wall",position=[2,0,0],size=[.1,10,10],anchored=True))
+  body=scene.add(SceneObject(name="Fast",position=[0,0,0],size=[.2,.2,.2],anchored=False,gravity_scale=0))
+  world=PhysicsWorld(scene);world.set_velocity(body.id,[10000,0,0]);world.step(.1)
+  self.assertLessEqual(body.position[0],1.951)
 if __name__=="__main__":unittest.main()
