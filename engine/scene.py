@@ -47,6 +47,11 @@ class SceneObject:
     limits_enabled:bool=False
     motor_enabled:bool=False
     is_item:bool=False
+    is_npc:bool=False
+    health:float=100.
+    max_health:float=100.
+    is_projectile:bool=False
+    damage:float=25.
     def __post_init__(self):
         if not isinstance(self.name,str) or not self.name.strip(): self.name="Object"
         self.name=self.name.strip()[:256]
@@ -81,6 +86,13 @@ class SceneObject:
         if not isinstance(self.limits_enabled,bool):self.limits_enabled=False
         if not isinstance(self.motor_enabled,bool):self.motor_enabled=True
         if not isinstance(self.is_item,bool):self.is_item=False
+        if not isinstance(self.is_npc,bool):self.is_npc=False
+        if not isinstance(self.is_projectile,bool):self.is_projectile=False
+        for key in ("health","max_health","damage"):
+            value=float(getattr(self,key))
+            if not math.isfinite(value):raise ValueError(key+" must be finite")
+            setattr(self,key,min(1e9,max(0.,value)))
+        self.max_health=max(self.health,self.max_health)
     def to_dict(self): return asdict(self)
     @classmethod
     def from_dict(cls,data):
