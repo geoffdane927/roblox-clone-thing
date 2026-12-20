@@ -27,6 +27,11 @@ class PhysicsTests(unittest.TestCase):
   body=scene.add(SceneObject(position=[0,1,0],anchored=False));world=PhysicsWorld(scene)
   for _ in range(60):world.step(1/60)
   self.assertLess(body.position[1],-1.)
+ def test_non_collidable_dynamic_body_still_falls(self):
+  scene=Scene();body=scene.add(SceneObject(name="Ghost",position=[0,3,0],anchored=False,can_collide=False))
+  world=PhysicsWorld(scene)
+  for _ in range(30):world.step(1/60)
+  self.assertLess(body.position[1],3.)
  def test_invalid_dt_is_ignored(self):
   scene=Scene();body=scene.add(SceneObject(position=[0,1,0],anchored=False));world=PhysicsWorld(scene)
   world.step(float("nan"));world.step(-1);self.assertEqual(body.position,[0.,1.,0.])
