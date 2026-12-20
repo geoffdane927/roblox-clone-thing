@@ -44,7 +44,7 @@ The Play graphics dialog controls render distance, shaded lighting, MSAA anti-al
 
 ## Scripting
 
-Scripts are parented to scene objects. The parent object is exposed as `Main`. Supported callbacks include `on_start`, `on_touch(other)`, `on_click`, `on_key(key)`, `update(dt)` and manual callbacks. The Script panel selects the trigger.
+Scripts are parented to scene objects. The parent object is exposed as `Main`. Supported callbacks include `on_start` / `on_game_started`, `on_touch(other)`, `on_click`, `on_global_click`, `on_use`, `on_key(key)`, `update(dt)` and manual callbacks. The `game` object exposes event flags (`game.Started`, `game.Touched`, `game.Clicked`, `game.GlobalClicked`, `game.Used`) for ordinary `if` statements inside the matching callback.
 
 ```python
 def on_start():
