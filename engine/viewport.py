@@ -34,7 +34,6 @@ class SceneViewport(gl.GLViewWidget):
             except (TypeError,ValueError,OverflowError): distance=merged["render_distance"]
             merged["render_distance"]=max(25,min(2000,distance))
             merged["lighting"]=bool(settings.get("lighting",merged["lighting"]))
-            merged["grid"]=bool(settings.get("grid",merged["grid"]))
         self.graphics_settings=merged
         if self._scene is not None:
             self.rebuild(self._scene)
