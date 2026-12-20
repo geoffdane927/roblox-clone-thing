@@ -155,9 +155,7 @@ class ScriptRuntimeTests(unittest.TestCase):
 
  def test_npc_death_callback_runs_before_npc_is_disabled(self):
   npc=self.scene.add(SceneObject(name="Guard",is_npc=True,health=10,max_health=10))
-  self.add_script("Died","def on_died(source):\n print('npc died:', game.Died)\n")
-  script=self.scene.children(npc.id)[0]
-  script.run_on="Died"
+  script=self.scene.add(SceneObject(name="DeathLogic",kind="Script",run_on="Died",script="def on_died(source):\\n print('npc died:', game.Died)\\n"),npc.id)
   self.runner.run()
   ObjectProxy(npc,self.runner.changed,self.scene,None,self.runner.dispatch).TakeDamage(20)
   self.assertTrue(any("npc died: True" in line for line in self.output))
