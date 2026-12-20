@@ -219,7 +219,7 @@ class PhysicsTests(unittest.TestCase):
   self.assertGreaterEqual(abs(a.position[0]-b.position[0]),1.999)
   self.assertIn(frozenset((a.id,b.id)),world.contacts)
  def test_rope_anchor_offsets_rotate_with_parts(self):
-  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],rotation=[0,0,90],anchored=True))
+  scene=Scene();anchor=scene.add(SceneObject(position=[0,100,0],rotation=[0,0,90],anchored=True,can_collide=False))
   body=scene.add(SceneObject(position=[10,101,0],anchored=False,gravity_scale=0))
   rope=SceneObject(kind="Rope",connected_to=body.id,length=1.,attachment_a=[1,0,0])
   scene.add(rope,anchor.id);world=PhysicsWorld(scene,gravity=(0,0,0));world.step(1/60)
