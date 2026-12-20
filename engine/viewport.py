@@ -257,7 +257,8 @@ class SceneViewport(gl.GLViewWidget):
 
     def _object_visible(self,obj):
         """Apply distance culling and hide the local avatar in first-person mode."""
-        return (obj.enabled and obj.id not in self.first_person_hidden_ids
+        return (obj.enabled and obj.transparency < 1.0
+                and obj.id not in self.first_person_hidden_ids
                 and self._within_render_distance(obj))
 
     def rebuild(self,scene):
