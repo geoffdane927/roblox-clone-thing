@@ -28,7 +28,7 @@ class SceneViewport(gl.GLViewWidget):
         self.crosshair=QLabel("+",self); self.crosshair.setAlignment(Qt.AlignCenter)
         self.crosshair.setStyleSheet("QLabel { color: white; font-size: 24px; font-weight: bold; background: transparent; }")
         self.crosshair.setAttribute(Qt.WA_TransparentForMouseEvents,True); self.crosshair.hide()
-        self.meshes={}; self._mesh_state={}; self.selected=None; self._scene=None
+        self.meshes={}; self._mesh_state={}; self.selected=None; self._scene=None; self.first_person_hidden_ids=set()
         self.graphics_settings={"render_distance":250,"lighting":True,"anti_aliasing":True,"quality":"High"}
         self.constraint_items={}
         axis=gl.GLAxisItem(); axis.setSize(3,3,3); self.addItem(axis)
@@ -73,8 +73,14 @@ class SceneViewport(gl.GLViewWidget):
         if self._scene is not None:
             self.rebuild(self._scene)
 
-    def enter_first_person(self):
+    def enter_first_person(self,hidden_object_ids=()):
+        """Enter Play view and hide the local avatar meshes from its own camera."""
+        self.first_person_hidden_ids=set(hidden_object_ids)
         self.first_person=True
+        if self._scene is not None:
+            for oid,obj in self._scene.objects.items():
+                item=self.meshes.get(oid)
+                if item is not None:item.setVisible(self._object_visible(obj))
         self._last_mouse_pos=None
         self.crosshair.show()
         self._position_crosshair()
@@ -93,6 +99,11 @@ class SceneViewport(gl.GLViewWidget):
     def exit_first_person(self):
         self.release_mouse_capture()
         self.first_person=False
+        self.first_person_hidden_ids.clear()
+        if self._scene is not None:
+            for oid,obj in self._scene.objects.items():
+                item=self.meshes.get(oid)
+                if item is not None:item.setVisible(self._object_visible(obj))
         self.crosshair.hide()
         self.setCameraPosition(distance=22,elevation=22,azimuth=45)
 
@@ -241,6 +252,11 @@ class SceneViewport(gl.GLViewWidget):
         distance=self.graphics_settings["render_distance"]
         return sum((float(obj.position[i])-center[i])**2 for i in range(3)) <= distance*distance
 
+    def _object_visible(self,obj):
+        """Apply distance culling and hide the local avatar in first-person mode."""
+        return (obj.enabled and obj.id not in self.first_person_hidden_ids
+                and self._within_render_distance(obj))
+
     def rebuild(self,scene):
         """Synchronize visible meshes without recreating unchanged geometry."""
         self._scene=scene
@@ -264,7 +280,7 @@ class SceneViewport(gl.GLViewWidget):
                 self.addItem(item);self.meshes[obj.id]=item;self._mesh_state[obj.id]=signature
             item=self.meshes[obj.id]
             self._apply_transform(item,obj)
-            item.setVisible(self._within_render_distance(obj))
+            item.setVisible(self._object_visible(obj))
             self._set_item_color(obj.id,obj)
         self._sync_constraints(scene)
 
@@ -342,7 +358,7 @@ class SceneViewport(gl.GLViewWidget):
         if self._scene is not None:
             for oid,obj in self._scene.objects.items():
                 item=self.meshes.get(oid)
-                if item is not None:item.setVisible(obj.enabled and self._within_render_distance(obj))
+                if item is not None:item.setVisible(self._object_visible(obj))
             self._sync_constraints(self._scene)
         self.update()
     def select(self,object_id):
